@@ -1,5 +1,6 @@
 #include "SetupPage.h"
 
+#include <QCheckBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -52,6 +53,17 @@ SetupPage::SetupPage(const QString &projectRoot, QWidget *parent)
     form->addRow("Disc Image", discRow);
     form->addRow("", m_discStatus);
     form->addRow("This PC", m_systemStatus);
+
+    // Shown once setup's check says this folder may lose its build (not in a git clone).
+    m_removeBuildFiles = new QCheckBox("Delete After Setup");
+    m_removeBuildFiles->setChecked(true);
+    m_removeBuildFiles->setToolTip(
+        "When the game is built, moves it to the game folder and deletes the build tools, the build and the "
+        "translated code, which the game doesn't need to run. If setup runs again for an update, it downloads "
+        "the tools and builds everything again.");
+    form->addRow("Build Files", m_removeBuildFiles);
+    form->setRowVisible(m_removeBuildFiles, false);
+    m_form = form;
 
     m_start = new QPushButton("Set up the game");
     m_start->setDefault(true);
@@ -172,6 +184,10 @@ void SetupPage::refresh(bool canGoBack)
                                      : QString("Build tools ready: %1.").arg(m_toolsName);
                   text += QString(" %1 GB free here, about %2 GB needed.").arg(doctor["freeGb"].toInt()).arg(doctor["needGb"].toInt());
                   m_systemStatus->setText(m_folderProblem.isEmpty() ? text : m_folderProblem);
+                  const bool canCleanUp = doctor["canCleanUp"].toBool();
+                  m_removeBuildFiles->setText(QString("Delete After Setup (Frees About %1 GB)").arg(doctor["cleanUpGb"].toInt()));
+                  m_canCleanUp = canCleanUp;
+                  m_form->setRowVisible(m_removeBuildFiles, canCleanUp);
                   updateControls();
               });
     if (!m_discPath->text().isEmpty())
@@ -210,6 +226,7 @@ void SetupPage::updateControls()
     m_cancel->setVisible(running);
     m_back->setVisible(m_canGoBack && !running);
     m_discPath->setEnabled(!running);
+    m_removeBuildFiles->setEnabled(!running);
 }
 
 bool SetupPage::isRunning() const
@@ -219,7 +236,9 @@ bool SetupPage::isRunning() const
 
 void SetupPage::start()
 {
-    const QStringList arguments{"run", "--iso", m_discPath->text()};
+    QStringList arguments{"run", "--iso", m_discPath->text()};
+    if (m_canCleanUp && m_removeBuildFiles->isChecked())
+        arguments << "--remove-build-files";
 
     m_cancelled = false;
     m_lastError.clear();

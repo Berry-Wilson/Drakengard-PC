@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -47,6 +48,14 @@ ANALYZER_EXE = BUILD_DIR / "ps2xAnalyzer" / "ps2_analyzer.exe"
 RENDERER_DIR = RUNNER_DIR / "pcsx2-gs"
 PACKAGED_RENDERER = ROOT / "pcsx2-gs"
 GENERATED_STAMP = RECOMP_DIR / "generated.stamp"
+# After setup removes its build files (clean_up), the game runs from here: the runner, the DLLs it
+# loads and its renderer. The launcher looks here first. The folder exists only after a clean-up.
+INSTALLED_DIR = ROOT / "game"
+# What setup makes in recomp/ and src/: the game's code translated to C++, and its configs. The rest
+# of both folders is hand-kept and shipped.
+GENERATED_RECOMP = ("output", "batched", "analysis", "drakengard.toml", "drakengard_analyzer.toml", "functions.csv",
+                    "generated.stamp")
+GENERATED_SRC = ("vu0_programs_*.cpp", "vu1_programs_*.cpp")
 # The game window is named for the port and shows the launcher's icon. A clone has the icon file
 # (made by tools/make_launcher_icon.py); a release has it only inside the launcher exe.
 WINDOW_TITLE = "Drakengard-PC"
@@ -286,6 +295,8 @@ def doctor():
         "freeGb": int(free),
         "needGb": NEED_FREE_GB,
         "folderProblem": folder_problem() or "",
+        "canCleanUp": can_clean_up(),
+        "cleanUpGb": CLEAN_UP_GB,
     }
 
 
@@ -460,8 +471,59 @@ def copy_renderer():
                          f"{RENDERER_DIR}\n(see external\\PS2Recomp\\ps2xRuntime\\pcsx2-gs\\README.md).")
 
 
-def run_setup(iso):
-    total = 6
+# --- Clean-up -----------------------------------------------------------------------------------
+
+CLEAN_UP_GB = 3  # toolchain/, the build folder and the translated code, measured on a finished setup
+
+
+def can_clean_up():
+    """Only a player's folder: a git clone keeps its build, which the developer tools use."""
+    return not (ROOT / ".git").exists()
+
+
+def remove_tree(path):
+    def make_writable(function, name, _):
+        os.chmod(name, stat.S_IWRITE)  # git and some unpacked archives leave files read-only
+        function(name)
+
+    if path.is_dir():
+        shutil.rmtree(path, onexc=make_writable)
+    elif path.exists():
+        path.unlink()
+
+
+def install_runner():
+    """Copies the runner, the DLLs beside it and its renderer into game/, replacing what was there."""
+    staging = INSTALLED_DIR.with_name(INSTALLED_DIR.name + ".new")
+    remove_tree(staging)
+    staging.mkdir()
+    for path in RUNNER_DIR.iterdir():
+        if path.is_file() and path.suffix.lower() in (".exe", ".dll"):
+            shutil.copy2(path, staging / path.name)
+    shutil.copytree(RENDERER_DIR, staging / RENDERER_DIR.name, ignore=shutil.ignore_patterns("gs-data"))
+    remove_tree(INSTALLED_DIR)
+    os.replace(staging, INSTALLED_DIR)
+
+
+def clean_up():
+    """Moves the game out of the build and removes what only setup needs. Setup can run again: it then
+    downloads the tools, translates and compiles everything from the start."""
+    install_runner()
+    say(f"The game is in {INSTALLED_DIR}")
+    targets = [TOOLCHAIN_DIR, BUILD_DIR]
+    targets += [RECOMP_DIR / name for name in GENERATED_RECOMP]
+    targets += [path for pattern in GENERATED_SRC for path in sorted((ROOT / "src").glob(pattern))]
+    for index, path in enumerate(targets):
+        if path.exists():
+            say(f"Removing {path.relative_to(ROOT)}")
+            remove_tree(path)
+        progress(100 * (index + 1) / len(targets))
+
+
+def run_setup(iso, remove_build_files=False):
+    if remove_build_files and not can_clean_up():
+        raise SetupError("This folder is a git clone, so setup keeps its build files.")
+    total = 7 if remove_build_files else 6
     problem = folder_problem()
     if problem:
         raise SetupError(problem)
@@ -495,6 +557,13 @@ def run_setup(iso):
         raise SetupError(f"The build finished without making the game. The full log is in {LOG_FILE}")
     copy_renderer()
     progress(100)
+
+    if remove_build_files:
+        step(7, total, "Removing the build files")
+        clean_up()
+    else:
+        # A game/ from an earlier clean-up would be older than this build, and the launcher prefers it.
+        remove_tree(INSTALLED_DIR)
     say("Setup finished.")
 
 
@@ -507,6 +576,9 @@ def main():
     commands.add_parser("get-tools")
     run_parser = commands.add_parser("run")
     run_parser.add_argument("--iso", required=True)
+    run_parser.add_argument("--remove-build-files", action="store_true",
+                            help="when the game is built, move it to game/ and remove the build tools, the build "
+                                 "and the translated code (about 3 GB); not in a git clone")
     build_parser = commands.add_parser("build")
     build_parser.add_argument("--target", default="ps2EntryRunner")
     args = parser.parse_args()
@@ -525,7 +597,7 @@ def main():
             build_target(tools, args.target)
         else:
             LOG_FILE.write_text("", encoding="utf-8")
-            run_setup(args.iso)
+            run_setup(args.iso, args.remove_build_files)
     except SetupError as e:
         print("@error " + str(e).replace("\n", "\\n"), flush=True)
         sys.exit(1)

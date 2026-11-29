@@ -60,6 +60,9 @@ launcher's icon is the game's crest.
 3. Choose your disc image and press "Set up the game". The game is built on this PC from your disc:
    20 to 60 minutes the first time, about 10 GB of disk space, and internet for the build tools
    (llvm-mingw, CMake and Ninja, about {tools_mb} MB, kept in the toolchain folder).
+   With "Delete After Setup" ticked (it is by default), setup then moves the game to the game folder
+   and deletes the build tools and build files, about 3 GB. A later update downloads and builds
+   them again.
 4. Press Play.
 
 Saves are in iso_extracted\\mc0. tools\\settings.json lists every option. If setup fails, setup.log in this folder has the details.

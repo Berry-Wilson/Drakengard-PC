@@ -7,6 +7,8 @@
 
 #include <functional>
 
+class QCheckBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -51,6 +53,8 @@ private:
     QLineEdit *m_discPath = nullptr;
     QLabel *m_discStatus = nullptr;
     QLabel *m_systemStatus = nullptr;
+    QFormLayout *m_form = nullptr;
+    QCheckBox *m_removeBuildFiles = nullptr;
     QLabel *m_stepLabel = nullptr;
     QProgressBar *m_progress = nullptr;
     QPlainTextEdit *m_log = nullptr;
@@ -66,5 +70,6 @@ private:
     bool m_discOk = false;
     bool m_cancelled = false;
     bool m_canGoBack = false;
+    bool m_canCleanUp = false;
     int m_discCheck = 0;
 };

@@ -19,6 +19,12 @@ hand:
 4. Builds the recompiler.
 5. Translates the game's code to C++ in `recomp/` and `src/`.
 6. Compiles the runner and puts the renderer (`pcsx2-gs`) beside it.
+7. With **Delete After Setup** ticked (the default), copies the runner, its DLLs and `pcsx2-gs` to
+   `game\`, then deletes what only setup needs, about 3 GB: `toolchain\`, the build folder and the
+   translated code in `recomp\` and `src\`. The sources and Python stay, so setup can run again for
+   an update; it then downloads the tools and builds everything from the start. The option isn't
+   offered in a git clone, whose build the developer tools use (`--remove-build-files` on the
+   command line).
 
 A finished step is skipped when setup runs again, so Stop can be followed by Continue. The log is
 in `setup.log`. Apart from the launcher's icon, everything derived from the
@@ -91,7 +97,8 @@ launcher/out/build-mingw/drakengard-launcher.exe
 
 Press **Play**. **Stop** asks the game window to close and force-kills it after 3 seconds.
 
-The launcher finds the runner and the game in the project it sits under: the game is
+The launcher finds the runner and the game in the project it sits under. The runner is in `game\`
+after setup has deleted its build files, and otherwise still in the build. The game is
 `iso_extracted/SLUS_207.32`, because the runner does not read `.iso` files. It runs from that
 folder, and the `mc0` memory card is found next to it. If either is missing, setup opens.
 

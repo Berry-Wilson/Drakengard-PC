@@ -27,7 +27,9 @@
 namespace
 {
     // The runner setup builds.
-    const QStringList kRunnerRelative = {"external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
+    // game/ holds the runner once setup has removed its build files; otherwise it is still in the build.
+    const QStringList kRunnerRelative = {"game/ps2EntryRunner.exe",
+                                         "external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
     const QString kElfRelative = "iso_extracted/SLUS_207.32";
     constexpr qsizetype kMaxPendingLog = 256 * 1024;
     constexpr int kStopGraceMs = 3000;
