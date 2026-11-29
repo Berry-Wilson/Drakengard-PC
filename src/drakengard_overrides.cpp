@@ -44,29 +44,30 @@ namespace
         ctx->pc = GPR_U32(ctx, 31);
     }
 
-    // PCSX2's game database turns merge sprite on for this game ("fixes misaligned white lines").
-    // Above 1x it takes any draw whose sprites are all the same size and come from a rendered
-    // picture to be one picture laid in tiles, and redraws it as a single sprite from the leftmost
-    // edge to the rightmost, without checking that the sprites touch. The distant enemies in the
-    // flying missions are such sprites, so two of them in one draw showed as one stretched block
-    // between their places. Flying and ground replays at 2x showed no white lines with it off, so
-    // this game starts with it off; PS2X_PCSX2_MERGE_SPRITE=1 still turns it on. PCSX2 is opened on
-    // first use, after this runs.
-    void defaultMergeSpriteOff()
+    // Drakengard's bloom (the glow over the screen, strongest in combo attacks) shrinks the frame
+    // into 256, 128 and 64 pixel buffers, blurs them and adds them back stretched 2.5x. Its texture
+    // coordinates reach past the edge of those buffers: on the PS2 that reads neighbouring video
+    // memory holding similar picture data, but above 1x PCSX2's half-pixel offset (2, from its game
+    // database) moves the reads further out, into parts of the upscaled buffers the game never drew,
+    // and a bright band appeared along the right edge. Native scaling 1 draws such low-resolution
+    // effects at the PS2's resolution, which removes the band, keeps the database's offset and
+    // brings combo frames closer to the 1x picture. PS2X_PCSX2_NATIVE_SCALING still chooses another
+    // mode. PCSX2 is opened on first use, after this runs.
+    void defaultNativeScaling()
     {
-        if (std::getenv("PS2X_PCSX2_MERGE_SPRITE"))
+        if (std::getenv("PS2X_PCSX2_NATIVE_SCALING"))
             return;
 #if defined(_WIN32)
-        _putenv_s("PS2X_PCSX2_MERGE_SPRITE", "0");
+        _putenv_s("PS2X_PCSX2_NATIVE_SCALING", "1");
 #else
-        setenv("PS2X_PCSX2_MERGE_SPRITE", "0", 1);
+        setenv("PS2X_PCSX2_NATIVE_SCALING", "1", 1);
 #endif
     }
 
     void applyDrakengardOverrides(PS2Runtime &runtime)
     {
         std::cerr << "[DrakengardPC] Applying runtime overrides for Drakengard (USA) [SLUS_207.32]..." << std::endl;
-        defaultMergeSpriteOff();
+        defaultNativeScaling();
 
         // Bind un-named / differently-named SDK functions in SLUS_207.32 to the runtime stubs
         runtime.registerFunction(0x00306428u, ps2_stubs::sceCdSearchFile); // sceCdLayerSearchFile
