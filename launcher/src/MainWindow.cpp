@@ -26,9 +26,8 @@
 
 namespace
 {
-    // Setup's build first, then a developer's Visual Studio build.
-    const QStringList kRunnerRelative = {"external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe",
-                                         "external/PS2Recomp/out/build/ps2xRuntime/Release/ps2EntryRunner.exe"};
+    // The runner setup builds.
+    const QStringList kRunnerRelative = {"external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
     const QString kElfRelative = "iso_extracted/SLUS_207.32";
     constexpr qsizetype kMaxPendingLog = 256 * 1024;
     constexpr int kStopGraceMs = 3000;

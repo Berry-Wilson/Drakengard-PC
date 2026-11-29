@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from setup_game import DEVELOPER_RENDERER as RENDERER_DIR, GAME_ICON, PACKAGED_RENDERER, TOOLS  # noqa: E402
+from setup_game import GAME_ICON, PACKAGED_RENDERER, RENDERER_DIR, TOOLS  # noqa: E402
 
 DIST = ROOT / "out" / "dist"
 FORK = ROOT / "external" / "PS2Recomp"
@@ -43,8 +43,8 @@ PROJECT_FILES = ("LICENSE", "tools/settings.json")
 DEVELOPER_ONLY = ("tools/testing/", "tools/make_release.py", "tools/make_launcher_icon.py", "tools/check_settings.py",
                   "tools/build_launcher.py",
                   "tools/elf_analyzer.py", "tools/fpk_unpacker.py")
-# FetchContent names; setup_game.py passes deps/<name> as FETCHCONTENT_SOURCE_DIR_<NAME>.
-DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "rlimgui", "toml11"]
+# FetchContent names, taken from setup's build (out/build-game/_deps); setup_game.py passes deps/<name> as FETCHCONTENT_SOURCE_DIR_<NAME>.
+DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "toml11"]
 # Test data and samples nothing builds, some of it foreign ELFs.
 SKIP_DEPENDENCY_DIRS = {"tests", "test", "fuzz", "benchmarks"}
 
@@ -87,7 +87,7 @@ libjpeg-turbo (IJG and BSD), libwebp (BSD), LZ4 (BSD), Zstandard (BSD), zlib (zl
 PlutoVG and PlutoSVG (MIT), Shaderc (Apache 2.0) and Microsoft's DirectX Shader Compiler (dxcompiler.dll,
 University of Illinois/NCSA and Microsoft's terms).
 
-The sources in deps\\ and external\\ carry their own license files: raylib, Dear ImGui, rlImGui, ELFIO, fmt,
+The sources in deps\\ and external\\ carry their own license files: raylib, Dear ImGui, ELFIO, fmt,
 toml11, nlohmann/json, libdwarf, rabbitizer and PS2Recomp.
 FFmpeg (LGPL build) is downloaded during setup from https://github.com/System233/ffmpeg-msvc-prebuilt
 
@@ -326,7 +326,7 @@ def main():
 
     stage_fork(stage / "external" / "PS2Recomp")
     for dep in DEPENDENCIES:
-        copy_tracked(FORK / "out" / "build" / "_deps" / f"{dep}-src", stage / "deps" / dep,
+        copy_tracked(FORK / "out" / "build-game" / "_deps" / f"{dep}-src", stage / "deps" / dep,
                      skip=lambda name: name.split("/")[0].lower() in SKIP_DEPENDENCY_DIRS)
     stage_python(stage / "python")
     stage_renderer(stage / PACKAGED_RENDERER.name)

@@ -25,8 +25,8 @@ python tools\check_settings.py
 if ($LASTEXITCODE -ne 0) { throw "The options table and the code disagree." }
 
 if (-not $NoBuild) {
-    cmake --build external\PS2Recomp\out\build --config Release --target ps2EntryRunner --parallel 8 | Select-String " error |ps2EntryRunner.exe" | ForEach-Object Line
-    if ($LASTEXITCODE -ne 0) { throw "The build failed." }
+    python tools\setup_game.py build | Select-String " error |@error" | ForEach-Object Line
+    if ($LASTEXITCODE -ne 0) { throw "The build failed (setup.log has the full output)." }
 }
 
 # Fixed renderer settings, so a baseline does not depend on the caller's environment.

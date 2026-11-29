@@ -1,7 +1,7 @@
 # Testing tools
 
-Checks here work by replaying recorded pad input and comparing frame dumps. `launch_game.bat` and
-the launcher record a new file in `input_recordings\` on every run. Recordings stay on this PC: `input_recordings/` is
+Checks here work by replaying recorded pad input and comparing frame dumps. The launcher
+records a new file in `input_recordings\` on every run. Recordings stay on this PC: `input_recordings/` is
 ignored by git and must never be committed.
 
 | Tool | What it does |

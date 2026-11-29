@@ -31,33 +31,24 @@ disc image and builds the game on your PC from it. See [launcher/README.md](laun
    git clone --recursive https://github.com/Berry-Wilson/Drakengard-PC.git
    ```
 
-The quickest way to a built game is the same script the launcher runs. It downloads its own build
-tools (llvm-mingw, CMake and Ninja) into `toolchain/`, so it needs only Python, and builds into
-`external/PS2Recomp/out/build-game`:
-```
-python tools/setup_game.py run --iso "path\to\Drakengard.iso"
-```
-It needs the renderer from step 5 below, or a release's `pcsx2-gs` folder at the top of the clone.
-
-For working on the port, the Visual Studio build below is the one the testing tools use:
-
-2. Extract the game disc so that `iso_extracted/SLUS_207.32` exists.
-3. Configure the build:
+2. Build the game with the same script the launcher runs. It downloads its own build tools
+   (llvm-mingw, CMake and Ninja) into `toolchain/`, so it needs only Python, extracts the disc to
+   `iso_extracted/` and builds into `external/PS2Recomp/out/build-game`:
    ```
-   cmake -S external/PS2Recomp -B external/PS2Recomp/out/build -G "Visual Studio 18 2026" -DPS2X_GAME_RECOMP_DIR=recomp/batched -DPS2X_GAME_SRC_DIR=src -DPS2X_WINDOW_TITLE=Drakengard-PC
+   python tools/setup_game.py run --iso "path\to\Drakengard.iso"
    ```
-   Once you have the launcher's icon (`launcher/res/drakengard.ico`, see
-   [launcher/README.md](launcher/README.md)), add `-DPS2X_RUNNER_ICON=launcher/res/drakengard.ico` to
-   give the game window the same icon. Setup does both by itself.
-4. Recompile and build:
-   ```
-   powershell -File build_recomp.ps1
-   ```
-   The runner ends up at `external/PS2Recomp/out/build/ps2xRuntime/Release/ps2EntryRunner.exe`.
-5. Build the renderer, PCSX2's GS as `ps2x-gs.dll`, into the runner's `pcsx2-gs` folder. It is built
-   from a PCSX2 source tree; see
+   The runner ends up at `external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe`. Once you
+   have the launcher's icon (`launcher/res/drakengard.ico`, see [launcher/README.md](launcher/README.md)),
+   the game window gets the same icon.
+   Setup's last step needs the renderer from step 3: if it isn't there yet, build it and run setup
+   again, which skips the steps already done.
+3. Build the renderer, PCSX2's GS as `ps2x-gs.dll`, into the runner's `pcsx2-gs` folder
+   (`external/PS2Recomp/out/build-game/ps2xRuntime/pcsx2-gs`). It is built from a PCSX2 source tree; see
    [external/PS2Recomp/ps2xRuntime/pcsx2-gs/README.md](external/PS2Recomp/ps2xRuntime/pcsx2-gs/README.md).
-   The release zip has it built already (`tools/make_release.py` packs the one from this step).
+   A release's `pcsx2-gs` folder at the top of the clone works too: setup copies it in. The release zip
+   has it built already (`tools/make_release.py` packs the one from this step).
+4. After changing the code, rebuild with `python tools/setup_game.py build`. The testing tools
+   ([tools/testing/README.md](tools/testing/README.md)) and the launcher use this build.
 
 ## Options
 
@@ -82,7 +73,7 @@ to `screenshots\` in the game's folder.
 | The game runs below 60 VSync/s (F3 shows the counter in the top-left corner) | Lower the internal resolution with F5. Check the runner was built as Release. |
 | A movie stutters when it starts or ends | Movies switch to PCSX2's software renderer and back. |
 | Something on screen is stretched or misplaced in 16:9 | 16:9 is experimental. Press F12 and report it with the screenshot; 4:3 is unaffected. |
-| The game closes with no message | Run `launch_game.bat` and look at `launch_console.log`. |
+| The game closes with no message | Look at `launch_console.log` in this folder, which the launcher writes, and for a `crash-*.txt` report in `iso_extracted`. |
 
 For checking a change, see [tools/testing/README.md](tools/testing/README.md).
 

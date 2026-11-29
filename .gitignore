@@ -8,7 +8,7 @@ unpacked/
 *.BIN
 launcher/res/drakengard.ico
 
-# --- Code generated from the game's ELF (regenerate with build_recomp.ps1) ---
+# --- Code generated from the game's ELF (setup makes it again: tools/setup_game.py) ---
 recomp/output/
 recomp/batched/
 recomp/functions.csv

@@ -15,11 +15,11 @@ param(
     [double]$DumpAfter = 10,   # seconds before the first dump
     [int]$DumpCount = 0,       # 0 = no limit
     [string]$Aspect = "",      # "16:9" or empty for 4:3
-    [string]$Exe = ""          # another runner build; default: the Release build
+    [string]$Exe = ""          # another runner build; default: setup's build (outuild-game)
 )
 
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
-$exe = if ($Exe) { (Resolve-Path $Exe).Path } else { "$root\external\PS2Recomp\out\build\ps2xRuntime\Release\ps2EntryRunner.exe" }
+$exe = if ($Exe) { (Resolve-Path $Exe).Path } else { "$root\external\PS2Recomp\out\build-game\ps2xRuntime\ps2EntryRunner.exe" }
 $game = "$root\iso_extracted"
 if (-not (Test-Path $exe)) { throw "Runner not built: $exe" }
 

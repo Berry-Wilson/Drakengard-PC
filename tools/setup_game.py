@@ -11,6 +11,7 @@ Usage:
   python tools/setup_game.py doctor             report build tools, disk space and folder problems (JSON)
   python tools/setup_game.py get-tools          download the build tools (llvm-mingw, CMake, Ninja) into toolchain/
   python tools/setup_game.py run --iso ISO      do everything; a finished step is skipped next time
+  python tools/setup_game.py build              rebuild the runner after a change (setup must have run once)
 
 Lines starting with "@" are for the launcher: @step N TOTAL LABEL, @progress PERCENT, @error MESSAGE.
 """
@@ -33,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAME_DIR = ROOT / "iso_extracted"
 RECOMP_DIR = ROOT / "recomp"
 SOURCE_DIR = ROOT / "external" / "PS2Recomp"
-# Setup's own build, with the downloaded tools. A developer's Visual Studio build in out/build is separate.
+# The build, with the downloaded tools. Setup, the launcher and the testing tools all use this one.
 BUILD_DIR = SOURCE_DIR / "out" / "build-game"
 DEPS_DIR = ROOT / "deps"
 RUNNER_DIR = BUILD_DIR / "ps2xRuntime"
@@ -42,10 +43,9 @@ RECOMP_EXE = BUILD_DIR / "ps2xRecomp" / "ps2_recomp.exe"
 ANALYZER_EXE = BUILD_DIR / "ps2xAnalyzer" / "ps2_analyzer.exe"
 # The renderer (PCSX2's GS as ps2x-gs.dll) is loaded from this folder beside the runner. A release
 # brings it built, in pcsx2-gs at its top, with the Visual C++ runtime it needs; in a clone it is built
-# from a PCSX2 source tree into the Visual Studio build's runner folder.
+# from a PCSX2 source tree straight into this folder.
 RENDERER_DIR = RUNNER_DIR / "pcsx2-gs"
 PACKAGED_RENDERER = ROOT / "pcsx2-gs"
-DEVELOPER_RENDERER = SOURCE_DIR / "out" / "build" / "ps2xRuntime" / "Release" / "pcsx2-gs"
 GENERATED_STAMP = RECOMP_DIR / "generated.stamp"
 # The game window is named for the port and shows the launcher's icon. A clone has the icon file
 # (made by tools/make_launcher_icon.py); a release has it only inside the launcher exe.
@@ -453,10 +453,8 @@ def generate_game_code():
 
 
 def copy_renderer():
-    for source in (PACKAGED_RENDERER, DEVELOPER_RENDERER):
-        if (source / "ps2x-gs.dll").is_file():
-            shutil.copytree(source, RENDERER_DIR, dirs_exist_ok=True, ignore=shutil.ignore_patterns("gs-data"))
-            break
+    if (PACKAGED_RENDERER / "ps2x-gs.dll").is_file():
+        shutil.copytree(PACKAGED_RENDERER, RENDERER_DIR, dirs_exist_ok=True, ignore=shutil.ignore_patterns("gs-data"))
     if not (RENDERER_DIR / "ps2x-gs.dll").is_file():
         raise SetupError("The game is built, but its renderer is missing. Build it into\n"
                          f"{RENDERER_DIR}\n(see external\\PS2Recomp\\ps2xRuntime\\pcsx2-gs\\README.md).")
@@ -509,6 +507,8 @@ def main():
     commands.add_parser("get-tools")
     run_parser = commands.add_parser("run")
     run_parser.add_argument("--iso", required=True)
+    build_parser = commands.add_parser("build")
+    build_parser.add_argument("--target", default="ps2EntryRunner")
     args = parser.parse_args()
 
     try:
@@ -518,6 +518,11 @@ def main():
             print(json.dumps(doctor()))
         elif args.command == "get-tools":
             print(get_tools()["name"])
+        elif args.command == "build":
+            tools = find_tools()
+            if not tools or not (BUILD_DIR / "CMakeCache.txt").is_file():
+                raise SetupError("Run setup once first: it downloads the build tools and configures the build.")
+            build_target(tools, args.target)
         else:
             LOG_FILE.write_text("", encoding="utf-8")
             run_setup(args.iso)
