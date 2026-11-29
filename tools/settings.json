@@ -21,7 +21,6 @@
     {"name": "PS2X_PCSX2_DITHERING", "group": "PCSX2 picture settings", "values": "0 off, 1 scaled, 2 unscaled, 3 forced 32-bit", "default": "2", "help": "Dithering."},
     {"name": "PS2X_PCSX2_HALF_PIXEL", "group": "PCSX2 picture settings", "values": "PCSX2's half-pixel offset modes, from 0", "default": "2, from the game database", "help": "Upscaling fix; only matters above 1x."},
     {"name": "PS2X_PCSX2_ROUND_SPRITE", "group": "PCSX2 picture settings", "values": "0, 1, 2", "default": "0", "help": "Upscaling fix; only matters above 1x."},
-    {"name": "PS2X_PCSX2_NATIVE_SCALING", "group": "PCSX2 picture settings", "values": "PCSX2's native scaling modes, from 0", "default": "1", "help": "Upscaling fix; only matters above 1x. 1 (Normal) draws low-resolution effects such as the bloom at the PS2's resolution; with 0 a bright band shows on the right edge during combo attacks."},
     {"name": "PS2X_PCSX2_ALIGN_SPRITE", "group": "PCSX2 picture settings", "values": "0, 1", "default": "0", "help": "Upscaling fix; only matters above 1x."},
 
     {"name": "PS2X_CONTROLS", "group": "Game", "values": "a file path", "default": "controls.ini in the game's folder, else built-in bindings", "help": "The key and controller bindings file. The launcher's Controls tab writes one."},
@@ -40,6 +39,7 @@
     {"name": "PS2X_MAX_TICKS", "group": "Developer: running", "values": "a number of frames", "default": "", "help": "Exits after that many frames."},
     {"name": "PS2X_PCSX2_MOVIE_RENDERER", "group": "Developer: running", "values": "hardware", "default": "software during movies", "help": "Movies are drawn with PCSX2's software renderer, as its GPU renderers garble them. hardware keeps the GPU renderer, for checking that corruption."},
     {"name": "PS2X_PCSX2_MERGE_SPRITE", "group": "Developer: running", "values": "0, 1", "default": "1", "help": "Upscaling fix; only matters above 1x. On (PCSX2's game database sets it for Drakengard), it removes the vertical lines over full-screen effects such as combo attacks. This build merges only sprites that cover every pixel between them, so distant enemies are not stretched."},
+    {"name": "PS2X_PCSX2_NATIVE_SCALING", "group": "Developer: running", "values": "PCSX2's native scaling modes, from 0", "default": "1", "help": "Upscaling fix; only matters above 1x. 1 (Normal) draws low-resolution effects such as the bloom at the PS2's resolution; with 0 a bright band shows on the right edge during combo attacks."},
     {"name": "PS2X_DUMP_FRAMES_DIR", "group": "Developer: running", "values": "a folder path", "default": "", "help": "Saves frames as PNGs there."},
     {"name": "PS2X_DUMP_FRAMES_EVERY", "group": "Developer: running", "values": "vsyncs", "default": "", "help": "Gap between saved frames."},
     {"name": "PS2X_DUMP_FRAMES_AFTER", "group": "Developer: running", "values": "seconds", "default": "0", "help": "Time before the first saved frame."},

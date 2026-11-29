@@ -278,10 +278,6 @@ QWidget *MainWindow::buildPictureTab()
                                                    {"Align to native, with texture offset", "5"}},
                                                   "Upscaling fix.", "2"));
     form->addRow("Round Sprite", optionCombo("PS2X_PCSX2_ROUND_SPRITE", {{"Off (Default)", ""}, {"Half", "1"}, {"Full", "2"}}, "Upscaling fix.", "0"));
-    form->addRow("Native Scaling", optionCombo("PS2X_PCSX2_NATIVE_SCALING",
-                                               {{"Off", "0"}, {"Normal (Default)", ""}, {"Aggressive", "2"}, {"Normal (upscaled)", "3"},
-                                                {"Aggressive (upscaled)", "4"}},
-                                               "Upscaling fix. Normal draws the bloom at the PS2's resolution, which removes a bright band on the right edge.", "1"));
     form->addRow("Align Sprite", optionCheck("On", "PS2X_PCSX2_ALIGN_SPRITE", false, "Upscaling fix."));
     return tab;
 }
