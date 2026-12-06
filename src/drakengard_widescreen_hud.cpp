@@ -34,7 +34,7 @@ namespace drakengard_widescreen
             if (ctx->pc != returnsTo)
                 return;
             g_hudEdge = outer;
-            if (outer != Edge::None)
+            if (E == Edge::None || outer != Edge::None)
                 return;
             // Flat fills (the lines under the gauges) are written straight into the element's packet,
             // not through the routines above, so they are moved here.
@@ -51,10 +51,34 @@ namespace drakengard_widescreen
             }
         }
 
+        // Mission frames drawn so far, and the last one with the dialog box at the top left.
+        uint64_t g_missionFrame = 0;
+        uint64_t g_dialogBoxFrame = 0;
+
         void hookMissionDraw(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             g_hudEdge = Edge::None;
+            ++g_missionFrame;
             func_0014074C_0x14074c(rdram, ctx, runtime);
+        }
+
+        template <auto Original>
+        void hookDialogBox(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            g_dialogBoxFrame = g_missionFrame;
+            hookHudElement<Edge::Left, Original>(rdram, ctx, runtime);
+        }
+
+        // Dialog text goes to the left edge with the dialog box it belongs to. The talking-portrait
+        // scenes draw the same text without that box, in a 4:3 frame of their own that stays in the
+        // centre, so there it stays put (moved, it ran past the game's clip box and lost its start).
+        // The box may come before or after the text in a frame.
+        void hookDialogText(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (g_dialogBoxFrame + 1u >= g_missionFrame && g_dialogBoxFrame != 0u)
+                hookHudElement<Edge::Left, func_002618C4_0x2618c4>(rdram, ctx, runtime);
+            else
+                hookHudElement<Edge::None, func_002618C4_0x2618c4>(rdram, ctx, runtime);
         }
 
         // The recompiler split func_002B04DC in two. Its first piece ends by handing over to the second
@@ -132,11 +156,11 @@ namespace drakengard_widescreen
         runtime.registerFunction(0x002B9114u, hookHudElement<Edge::Left, func_002B9114_0x2b9114>);  // emblem
         runtime.registerFunction(0x002BA0ECu, hookHudElement<Edge::Left, func_002BA0EC_0x2ba0ec>);  // gauges
         runtime.registerFunction(0x002B47E0u, hookHudElement<Edge::Left, func_002B47E0_0x2b47e0>);  // chain counter
-        runtime.registerFunction(0x002B7C30u, hookHudElement<Edge::Left, func_002B7C30_0x2b7c30>);  // dialog box
+        runtime.registerFunction(0x002B7C30u, hookDialogBox<func_002B7C30_0x2b7c30>);  // dialog box
         // On the dragon the dialog box is drawn through func_0020B558, which ends in a jump to the
         // function above; the recompiler turns that into a direct call, which no hook sees.
-        runtime.registerFunction(0x0020B558u, hookHudElement<Edge::Left, func_0020B558_0x20b558>);
-        runtime.registerFunction(0x002618C4u, hookHudElement<Edge::Left, func_002618C4_0x2618c4>);  // dialog text
+        runtime.registerFunction(0x0020B558u, hookDialogBox<func_0020B558_0x20b558>);
+        runtime.registerFunction(0x002618C4u, hookDialogText);  // dialog text
         runtime.registerFunction(0x001A35A0u, hookHudElement<Edge::Left, func_001A35A0_0x1a35a0>);  // opening lines
         runtime.registerFunction(0x002A8934u, hookHudSprite);
         runtime.registerFunction(0x002BF680u, hookHudArt<func_002BF680_0x2bf680>);
