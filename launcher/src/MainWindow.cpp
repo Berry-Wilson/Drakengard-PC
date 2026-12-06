@@ -251,6 +251,10 @@ QWidget *MainWindow::buildVideoTab()
 
     form->addRow("Detail", optionCheck("Full-Height Picture", "PS2X_PROGRESSIVE", true,
                                        "Shows the game's full 480-line frame instead of its 224-line copy for TVs. The biggest gain in detail."));
+
+    form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
+                                        "Runs loading screens as fast as the PC allows (the mission load takes about a "
+                                        "second instead of four). The music skips ahead by the time saved."));
     return tab;
 }
 

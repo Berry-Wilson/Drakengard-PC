@@ -25,6 +25,7 @@
 
     {"name": "PS2X_CONTROLS", "group": "Game", "values": "a file path", "default": "controls.ini in the game's folder, else built-in bindings", "help": "The key and controller bindings file. The launcher's Controls tab writes one."},
     {"name": "PS2X_MEMCARD_DIR", "group": "Game", "values": "a folder path", "default": "mc0 in the game's folder", "help": "Where memory card saves are kept."},
+    {"name": "PS2X_FAST_LOADING", "group": "Game", "values": "0, 1", "default": "1", "help": "1 runs the game's loading screens as fast as the PC allows: the game counts the same frames, only sooner, so it plays out exactly the same (the mission load takes about a second instead of four). The music skips ahead by the time saved. 0 loads at the PS2's pace."},
     {"name": "PS2X_INPUT_RECORD", "group": "Game", "values": "a file path", "default": "", "help": "Records pad input to this file."},
     {"name": "PS2X_INPUT_REPLAY", "group": "Game", "values": "a file path", "default": "", "help": "Plays a recording back instead of live input, then hands control back."},
     {"name": "PS2X_VIF1_THREAD", "group": "Game", "values": "0, 1", "default": "1", "help": "0 keeps graphics data handling on the game's thread (slower; for comparing)."},
