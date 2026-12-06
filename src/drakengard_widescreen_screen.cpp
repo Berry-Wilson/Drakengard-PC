@@ -25,6 +25,11 @@ namespace drakengard_widescreen
             {
                 // Two frames, as the VIF1 worker can deliver a frame's packets after it is presented.
                 m_menuPrevious.store(m_menuUp.exchange(false, std::memory_order_relaxed), std::memory_order_relaxed);
+                // The talking-portrait scenes frame the picture with art made for 4:3, which is squeezed
+                // into the middle like the rest; the scene beside it is hidden behind black bars.
+                const bool portraitScene = m_portraitFrame.exchange(false, std::memory_order_relaxed);
+                const bool portraitBefore = m_portraitPrevious.exchange(portraitScene, std::memory_order_relaxed);
+                ps2xPcsx2SetSideCrop(portraitScene || portraitBefore ? kSideBarPixels : 0);
             }
 
             void rewrite(uint32_t path, uint8_t *data, uint32_t sizeBytes) override
@@ -193,6 +198,11 @@ namespace drakengard_widescreen
                     return;
                 }
 
+                // The portrait scenes' frame: one textured sprite over the whole screen at the text's depth.
+                if (textured && z == kDialogTextZ && minX <= kScreenLeft && maxX >= kScreenRight &&
+                    minY <= kScreenTop && maxY >= kScreenTop + px(480))
+                    m_portraitFrame.store(true, std::memory_order_relaxed);
+
                 if (menuLayer)
                 {
                     if (z == kMenuParchmentZ && textured && maxX - minX >= px(400) && maxY - minY >= px(400))
@@ -218,6 +228,13 @@ namespace drakengard_widescreen
             // A menu is up over the mission; only then do its layers count as screen space.
             std::atomic<bool> m_menuUp{false};
             std::atomic<bool> m_menuPrevious{false};
+            // The frame of a talking-portrait scene was drawn.
+            std::atomic<bool> m_portraitFrame{false};
+            std::atomic<bool> m_portraitPrevious{false};
+            // What is left of the 640-pixel picture between them is the 4:3 middle, where the frame
+            // starts at pixel 80. One more pixel goes: scaling the picture up to the window blends in
+            // what is just past the edge, and at 80 that was the bright scene, a thin line by the bar.
+            static constexpr int kSideBarPixels = 640 / 8 + 1;
         };
     }
 
