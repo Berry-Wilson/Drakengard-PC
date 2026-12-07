@@ -300,7 +300,12 @@ def main():
     parser.add_argument("--allow-dirty", action="store_true", help="package uncommitted project files")
     parser.add_argument("--name", default="DrakengardPC")
     parser.add_argument("--no-zip", action="store_true", help="stop after the folder, for testing")
+    parser.add_argument("--version", help="the release's version, such as v1.1.0, the tag it will be published "
+                                          "under; written to VERSION.txt, which the launcher compares with "
+                                          "GitHub's latest release to offer updates")
     args = parser.parse_args()
+    if args.version and not re.fullmatch(r"v?\d+(\.\d+)*", args.version):
+        sys.exit(f"--version {args.version}: use dotted numbers, such as v1.1.0")
 
     if not (LAUNCHER_BUILD / "drakengard-launcher.exe").is_file():
         sys.exit("Build the launcher first: see launcher/README.md")
@@ -326,6 +331,10 @@ def main():
     tools_mb = sum(t["size"] for t in TOOLS.values()) // (1024 * 1024)
     (stage / "README.txt").write_text(PLAYER_README.format(tools_mb=tools_mb), encoding="utf-8")
     (stage / "THIRD_PARTY_NOTICES.txt").write_text(NOTICES, encoding="utf-8")
+    if args.version:
+        (stage / "VERSION.txt").write_text(args.version + "\n", encoding="utf-8")
+    else:
+        print("No --version: the package has no VERSION.txt, so its launcher won't check for updates.")
 
     stage_fork(stage / "external" / "PS2Recomp")
     for dep in DEPENDENCIES:

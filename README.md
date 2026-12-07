@@ -62,8 +62,16 @@ PS2X_PCSX2_UPSCALE=4
 ```
 
 While playing: F1 shows PCSX2's statistics, F3 shows the game's speed (VSync/s, 60 is full speed), F5
-steps the internal resolution, F11 switches between full screen and a window, F12 saves a screenshot
-to `screenshots\` in the game's folder.
+steps the internal resolution, F9 and F10 turn the volume down and up, F11 switches between full
+screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
+
+F6 saves a save state, F8 loads it and F7 picks the slot (1 to 5). States are kept in `savestates\`
+beside the memory card. A state only loads in the build that made it, so after an update use the
+memory card. Saving waits for the end of a frame and gives up after two seconds if the game is busy,
+for example while a movie plays.
+
+Memory card saves are backed up by themselves to `mc0-backups\` beside the card: when the game
+starts and every 15 minutes, if the card has changed, keeping the newest 10.
 
 ## Troubleshooting
 

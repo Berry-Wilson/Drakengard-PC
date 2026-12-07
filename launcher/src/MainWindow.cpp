@@ -2,11 +2,13 @@
 
 #include "ControlsTab.h"
 #include "SetupPage.h"
+#include "UpdateChecker.h"
 
 #include <QApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -22,6 +24,7 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace
@@ -88,6 +91,7 @@ MainWindow::MainWindow()
     m_tabs->addTab(new QWidget, "Controls"); // replaced by loadControls() once the game folder is known
     m_tabs->addTab(buildVideoTab(), "Video");
     m_tabs->addTab(buildPictureTab(), "Picture");
+    m_tabs->addTab(buildSoundTab(), "Sound");
     m_tabs->addTab(buildLogTab(), "Log");
 
     auto *buttons = new QHBoxLayout;
@@ -95,8 +99,23 @@ MainWindow::MainWindow()
     buttons->addWidget(m_stop);
     buttons->addWidget(m_status, 1);
 
+    // Shown when a newer release is out.
+    m_updateBar = new QWidget;
+    auto *updateLayout = new QHBoxLayout(m_updateBar);
+    updateLayout->setContentsMargins(0, 0, 0, 0);
+    m_updateText = new QLabel;
+    auto *download = new QPushButton("Download");
+    auto *dismiss = new QPushButton("Not Now");
+    updateLayout->addWidget(m_updateText, 1);
+    updateLayout->addWidget(download);
+    updateLayout->addWidget(dismiss);
+    m_updateBar->hide();
+    connect(download, &QPushButton::clicked, this, [this] { QDesktopServices::openUrl(QUrl(m_updatePage)); });
+    connect(dismiss, &QPushButton::clicked, m_updateBar, &QWidget::hide);
+
     auto *main = new QWidget;
     auto *mainLayout = new QVBoxLayout(main);
+    mainLayout->addWidget(m_updateBar);
     mainLayout->addWidget(m_tabs);
     mainLayout->addLayout(buttons);
 
@@ -133,6 +152,7 @@ MainWindow::MainWindow()
     m_consoleLogPath->setText(defaultPath(m_projectRoot, "launch_console.log"));
     openGameFolder();
     updateControls();
+    checkForUpdates();
 
     // Setup needs its script next to the launcher. A checkout with a built runner never opens it by itself.
     if (!m_projectRoot.isEmpty() && QFileInfo::exists(QDir(m_projectRoot).filePath("tools/setup_game.py")))
@@ -255,6 +275,9 @@ QWidget *MainWindow::buildVideoTab()
     form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
                                         "Runs loading screens as fast as the PC allows (the mission load takes about a "
                                         "second instead of four). The music skips ahead by the time saved."));
+    form->addRow("Updates", optionCheck("Check for Updates", "PS2X_CHECK_UPDATES", true,
+                                        "When the launcher opens, asks GitHub whether a newer release of the port is out, "
+                                        "and offers to open its download page. Nothing is downloaded by itself."));
     return tab;
 }
 
@@ -283,6 +306,27 @@ QWidget *MainWindow::buildPictureTab()
                                                   "Upscaling fix.", "2"));
     form->addRow("Round Sprite", optionCombo("PS2X_PCSX2_ROUND_SPRITE", {{"Off (Default)", ""}, {"Half", "1"}, {"Full", "2"}}, "Upscaling fix.", "0"));
     form->addRow("Align Sprite", optionCheck("On", "PS2X_PCSX2_ALIGN_SPRITE", false, "Upscaling fix."));
+    return tab;
+}
+
+QWidget *MainWindow::buildSoundTab()
+{
+    auto *tab = new QWidget;
+    QFormLayout *form = formTab(tab);
+
+    Choices volumes{{"100% (Default)", ""}};
+    for (int percent = 90; percent >= 10; percent -= 10)
+        volumes.push_back({QString("%1%").arg(percent), QString::number(percent)});
+    volumes.push_back({"Muted", "0"});
+    form->addRow("Volume", optionCombo("PS2X_VOLUME", volumes,
+                                       "Everything the game plays, movies included. F9 and F10 turn it down and up while "
+                                       "playing.",
+                                       "100"));
+    form->addRow("Controller Vibration",
+                 optionCombo("PS2X_RUMBLE", {{"Full (Default)", ""}, {"Strong", "75"}, {"Medium", "50"}, {"Light", "25"}, {"Off", "0"}},
+                             "How strongly the controller shakes when the game makes the DualShock 2 vibrate. Works with "
+                             "Xbox, PlayStation and Switch controllers.",
+                             "100"));
     return tab;
 }
 
@@ -592,4 +636,24 @@ void MainWindow::closeEvent(QCloseEvent *event)
         }
     }
     event->accept();
+}
+
+// ---- Updates --------------------------------------------------------------------------------
+
+void MainWindow::checkForUpdates()
+{
+    const QString installed = UpdateChecker::installedVersion(m_projectRoot);
+    if (installed.isEmpty() || m_ini.value("PS2X_CHECK_UPDATES") == "0")
+        return;
+    m_updates = new UpdateChecker(this);
+    connect(m_updates, &UpdateChecker::updateAvailable, this, [this, installed](const QString &version, const QString &page)
+            {
+                m_updatePage = page;
+                m_updateText->setText(QString("Drakengard PC %1 is out (this is %2).").arg(version, installed));
+                m_updateBar->show();
+                launcherLog(QString("Update available: %1 (installed %2).").arg(version, installed));
+            });
+    connect(m_updates, &UpdateChecker::checkFailed, this, [this](const QString &reason)
+            { launcherLog("Couldn't check for updates: " + reason); });
+    m_updates->check(installed);
 }

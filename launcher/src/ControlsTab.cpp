@@ -553,7 +553,7 @@ bool ControlsTab::eventFilter(QObject *watched, QEvent *event)
         if (isReservedKey(glfwKey))
         {
             setStatus(QString("%1 is kept for the game itself (F1 statistics, F3 speed counter, F5 internal resolution, "
-                              "F11 full screen, F12 screenshot). Try another key.")
+                              "F6-F8 save states, F9-F10 volume, F11 full screen, F12 screenshot). Try another key.")
                           .arg(QString::fromStdString(bindingLabel(Binding::key(glfwKey)))));
             return true;
         }

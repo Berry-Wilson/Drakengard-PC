@@ -56,6 +56,9 @@ def main():
     problems = [f"listed twice: {name}" for name in sorted({n for n in listed if listed.count(n) > 1})]
     read = names_in(CODE)
     problems += [f"read by the code but not in settings.json: {name}" for name in sorted(read - set(listed))]
+    # The "Launcher" group is read by the launcher itself, not the game.
+    own = {item["name"] for item in settings if item["group"] == "Launcher"}
+    read |= own & names_in([LAUNCHER])
     problems += [f"in settings.json but read nowhere: {name}" for name in sorted(set(listed) - read)]
     problems += [f"set by the launcher but not in settings.json: {name}" for name in sorted(names_in([LAUNCHER]) - set(listed))]
 

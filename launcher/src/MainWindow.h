@@ -24,6 +24,7 @@ class QStackedWidget;
 class QTabWidget;
 class ControlsTab;
 class SetupPage;
+class UpdateChecker;
 
 // The launcher keeps no settings of its own. The game's options are lines in ps2x.ini beside the
 // game, written as soon as one changes. The runner and game are found from the project folder.
@@ -42,6 +43,7 @@ private:
 
     QWidget *buildVideoTab();
     QWidget *buildPictureTab();
+    QWidget *buildSoundTab();
     QWidget *buildLogTab();
 
     // Controls tied to one ps2x.ini option. Each reloads with the file and writes it when changed.
@@ -71,6 +73,7 @@ private:
     void appendLog(const QString &text);
     void launcherLog(const QString &text);
     void onProcessFinished(int exitCode, QProcess::ExitStatus status);
+    void checkForUpdates();
 
     QString m_projectRoot;
     Ps2xIni m_ini;
@@ -93,6 +96,11 @@ private:
     QPushButton *m_stop = nullptr;
     QLabel *m_status = nullptr;
     QPlainTextEdit *m_log = nullptr;
+
+    UpdateChecker *m_updates = nullptr;
+    QWidget *m_updateBar = nullptr;
+    QLabel *m_updateText = nullptr;
+    QString m_updatePage;
 
     QProcess *m_process = nullptr;
     QTimer m_killTimer;

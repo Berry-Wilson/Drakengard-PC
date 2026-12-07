@@ -26,6 +26,10 @@
     {"name": "PS2X_CONTROLS", "group": "Game", "values": "a file path", "default": "controls.ini in the game's folder, else built-in bindings", "help": "The key and controller bindings file. The launcher's Controls tab writes one."},
     {"name": "PS2X_MEMCARD_DIR", "group": "Game", "values": "a folder path", "default": "mc0 in the game's folder", "help": "Where memory card saves are kept."},
     {"name": "PS2X_FAST_LOADING", "group": "Game", "values": "0, 1", "default": "1", "help": "1 runs the game's loading screens as fast as the PC allows: the game counts the same frames, only sooner, so it plays out exactly the same (the mission load takes about a second instead of four). The music skips ahead by the time saved. 0 loads at the PS2's pace."},
+    {"name": "PS2X_VOLUME", "group": "Game", "values": "0-100", "default": "100", "help": "The master volume in percent: everything the game plays, movies included. F9 and F10 turn it down and up in tens while playing."},
+    {"name": "PS2X_RUMBLE", "group": "Game", "values": "0-100", "default": "100", "help": "How strongly the controller vibrates when the game makes the DualShock 2 vibrate, in percent; 0 turns vibration off. Works with Xbox, PlayStation and Switch controllers (through SDL3)."},
+    {"name": "PS2X_MEMCARD_BACKUP_MINUTES", "group": "Game", "values": "minutes", "default": "15", "help": "How often the memory card is backed up to mc0-backups beside it, while playing; one is also made when the game starts and when it closes. Only a card that changed since the newest backup is copied. 0 turns backups off."},
+    {"name": "PS2X_MEMCARD_BACKUPS", "group": "Game", "values": "a number", "default": "10", "help": "How many memory card backups to keep; older ones are deleted."},
     {"name": "PS2X_INPUT_RECORD", "group": "Game", "values": "a file path", "default": "", "help": "Records pad input to this file."},
     {"name": "PS2X_INPUT_REPLAY", "group": "Game", "values": "a file path", "default": "", "help": "Plays a recording back instead of live input, then hands control back."},
     {"name": "PS2X_VIF1_THREAD", "group": "Game", "values": "0, 1", "default": "1", "help": "0 keeps graphics data handling on the game's thread (slower; for comparing)."},
@@ -37,6 +41,7 @@
     {"name": "PS2X_GAME_SERIAL", "group": "Paths", "values": "a serial, such as SLUS-20732", "default": "from the game file's name", "help": "The serial PCSX2 looks up for its per-game fixes."},
 
     {"name": "PS2X_AUTOPAD", "group": "Developer: running", "values": "start:duration:hexmask;... in seconds", "default": "", "help": "Scripted button presses, counted from the first pad read. 0008 is Start, 4000 is Cross."},
+    {"name": "PS2X_SAVESTATE_AT", "group": "Developer: running", "values": "frame:save|load:slot,... (such as 600:load:9)", "default": "", "help": "Saves or loads a save state slot when the frame counter reaches each frame, for testing save states."},
     {"name": "PS2X_MAX_TICKS", "group": "Developer: running", "values": "a number of frames", "default": "", "help": "Exits after that many frames."},
     {"name": "PS2X_PCSX2_MOVIE_RENDERER", "group": "Developer: running", "values": "hardware", "default": "software during movies", "help": "Movies are drawn with PCSX2's software renderer, as its GPU renderers garble them. hardware keeps the GPU renderer, for checking that corruption."},
     {"name": "PS2X_PCSX2_MERGE_SPRITE", "group": "Developer: running", "values": "0, 1", "default": "1", "help": "Upscaling fix; only matters above 1x. On (PCSX2's game database sets it for Drakengard), it removes the vertical lines over full-screen effects such as combo attacks. This build merges only sprites that cover every pixel between them, so distant enemies are not stretched."},
@@ -76,6 +81,7 @@
     {"name": "PS2X_WATCH_VALUES", "group": "Developer: captures and tracing", "values": "1, i, b, j[:delta]", "default": "", "help": "Logs every write with its value; i, b and j keep only suspicious float values."},
     {"name": "PS2X_PEEK", "group": "Developer: captures and tracing", "values": "hexaddr:hexlength, comma separated", "default": "", "help": "Prints those memory ranges as floats at intervals."},
     {"name": "PS2X_PEEK_MS", "group": "Developer: captures and tracing", "values": "milliseconds", "default": "100", "help": "The interval for PS2X_PEEK."},
-    {"name": "PS2X_PEEK_HEX", "group": "Developer: captures and tracing", "values": "1", "default": "", "help": "Prints PS2X_PEEK ranges as hex words."}
+    {"name": "PS2X_PEEK_HEX", "group": "Developer: captures and tracing", "values": "1", "default": "", "help": "Prints PS2X_PEEK ranges as hex words."},
+    {"name": "PS2X_CHECK_UPDATES", "group": "Launcher", "values": "0, 1", "default": "1", "help": "Read by the launcher, not the game: 1 asks GitHub whether a newer release is out when the launcher opens, and offers its download page. Releases only; a git clone has no VERSION.txt and is never checked."}
   ]
 }

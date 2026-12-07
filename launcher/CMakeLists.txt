@@ -4,7 +4,7 @@ project(DrakengardLauncher LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Network)
 qt_standard_project_setup()
 
 # GLFW reads controllers for the Controls tab. The game uses GLFW 3.4 too, so both name and
@@ -38,6 +38,8 @@ qt_add_executable(drakengard-launcher WIN32
     src/ControllerDiagram.h
     src/GamepadReader.cpp
     src/GamepadReader.h
+    src/UpdateChecker.cpp
+    src/UpdateChecker.h
     "${PS2X_RUNTIME_DIR}/src/lib/input_bindings.cpp"
     "${PS2X_RUNTIME_DIR}/include/runtime/input_bindings.h"
 )
@@ -45,7 +47,7 @@ qt_add_executable(drakengard-launcher WIN32
 qt_add_resources(drakengard-launcher "images" PREFIX "/" BASE res FILES res/controller.png)
 
 target_include_directories(drakengard-launcher PRIVATE "${PS2X_RUNTIME_DIR}/include")
-target_link_libraries(drakengard-launcher PRIVATE Qt6::Widgets glfw)
+target_link_libraries(drakengard-launcher PRIVATE Qt6::Widgets Qt6::Network glfw)
 
 # The icon is the game's art, which git ignores, so a build works without it.
 # Qt also uses the IDI_ICON1 resource for the window and taskbar.
