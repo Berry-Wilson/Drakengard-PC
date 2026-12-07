@@ -22,10 +22,13 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace
 {
@@ -92,6 +95,8 @@ MainWindow::MainWindow()
     m_tabs->addTab(buildVideoTab(), "Video");
     m_tabs->addTab(buildPictureTab(), "Picture");
     m_tabs->addTab(buildSoundTab(), "Sound");
+    m_tabs->addTab(buildSavesTab(), "Saves");
+    m_tabs->addTab(buildGameTab(), "Game");
     m_tabs->addTab(buildLogTab(), "Log");
 
     auto *buttons = new QHBoxLayout;
@@ -271,13 +276,6 @@ QWidget *MainWindow::buildVideoTab()
 
     form->addRow("Detail", optionCheck("Full-Height Picture", "PS2X_PROGRESSIVE", true,
                                        "Shows the game's full 480-line frame instead of its 224-line copy for TVs. The biggest gain in detail."));
-
-    form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
-                                        "Runs loading screens as fast as the PC allows (the mission load takes about a "
-                                        "second instead of four). The music skips ahead by the time saved."));
-    form->addRow("Updates", optionCheck("Check for Updates", "PS2X_CHECK_UPDATES", true,
-                                        "When the launcher opens, asks GitHub whether a newer release of the port is out, "
-                                        "and offers to open its download page. Nothing is downloaded by itself."));
     return tab;
 }
 
@@ -314,19 +312,75 @@ QWidget *MainWindow::buildSoundTab()
     auto *tab = new QWidget;
     QFormLayout *form = formTab(tab);
 
-    Choices volumes{{"100% (Default)", ""}};
-    for (int percent = 90; percent >= 10; percent -= 10)
-        volumes.push_back({QString("%1%").arg(percent), QString::number(percent)});
-    volumes.push_back({"Muted", "0"});
-    form->addRow("Volume", optionCombo("PS2X_VOLUME", volumes,
-                                       "Everything the game plays, movies included. F9 and F10 turn it down and up while "
-                                       "playing.",
-                                       "100"));
+    // The game's own steps are tens (F9 and F10), so a click beside the handle moves by ten.
+    auto *volume = new QSlider(Qt::Horizontal);
+    volume->setRange(0, 100);
+    volume->setSingleStep(1);
+    volume->setPageStep(10);
+    volume->setTickInterval(10);
+    volume->setTickPosition(QSlider::TicksBelow);
+    volume->setToolTip("Everything the game plays, movies included. F9 and F10 turn it down and up while playing.");
+    auto *volumeText = new QLabel;
+    volumeText->setMinimumWidth(volumeText->fontMetrics().horizontalAdvance("Muted (100%)"));
+    auto *volumeRow = new QHBoxLayout;
+    volumeRow->addWidget(volume, 1);
+    volumeRow->addWidget(volumeText);
+    form->addRow("Volume", volumeRow);
+    const auto showVolume = [volumeText](int percent) { volumeText->setText(percent == 0 ? "Muted" : QString("%1%").arg(percent)); };
+    m_loaders.push_back([this, volume, showVolume]
+                        {
+                            bool ok = false;
+                            const int percent = m_ini.value("PS2X_VOLUME").toInt(&ok);
+                            volume->setValue(ok ? std::clamp(percent, 0, 100) : 100);
+                            showVolume(volume->value());
+                        });
+    // Written when the handle is let go, rather than once for every step of a drag.
+    const auto storeVolume = [this, volume]
+    { store("PS2X_VOLUME", volume->value() == 100 ? QString() : QString::number(volume->value())); };
+    connect(volume, &QSlider::valueChanged, this, [volume, showVolume, storeVolume](int percent)
+            {
+                showVolume(percent);
+                if (!volume->isSliderDown())
+                    storeVolume();
+            });
+    connect(volume, &QSlider::sliderReleased, this, storeVolume);
     form->addRow("Controller Vibration",
                  optionCombo("PS2X_RUMBLE", {{"Full (Default)", ""}, {"Strong", "75"}, {"Medium", "50"}, {"Light", "25"}, {"Off", "0"}},
                              "How strongly the controller shakes when the game makes the DualShock 2 vibrate. Works with "
                              "Xbox, PlayStation and Switch controllers.",
                              "100"));
+    return tab;
+}
+
+QWidget *MainWindow::buildSavesTab()
+{
+    auto *tab = new QWidget;
+    QFormLayout *form = formTab(tab);
+
+    form->addRow("Back Up Memory Card",
+                 optionCombo("PS2X_MEMCARD_BACKUP_MINUTES",
+                             {{"Off", "0"}, {"Every 15 Minutes (Default)", ""}, {"Every 30 Minutes", "30"}, {"Every Hour", "60"}},
+                             "Copies the memory card to mc0-backups beside it while playing, and when the game starts and "
+                             "closes. Only a card that changed since the newest backup is copied.",
+                             "15"));
+    form->addRow("Backups to Keep",
+                 optionCombo("PS2X_MEMCARD_BACKUPS",
+                             {{"3 (Default)", ""}, {"5", "5"}, {"10", "10"}},
+                             "Older backups are deleted.", "3"));
+    return tab;
+}
+
+QWidget *MainWindow::buildGameTab()
+{
+    auto *tab = new QWidget;
+    QFormLayout *form = formTab(tab);
+
+    form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
+                                        "Runs loading screens as fast as the PC allows (the mission load takes about a "
+                                        "second instead of four). The music skips ahead by the time saved."));
+    form->addRow("Updates", optionCheck("Check for Updates", "PS2X_CHECK_UPDATES", true,
+                                        "When the launcher opens, asks GitHub whether a newer release of the port is out, "
+                                        "and offers to open its download page. Nothing is downloaded by itself."));
     return tab;
 }
 

@@ -44,6 +44,8 @@ private:
     QWidget *buildVideoTab();
     QWidget *buildPictureTab();
     QWidget *buildSoundTab();
+    QWidget *buildSavesTab();
+    QWidget *buildGameTab();
     QWidget *buildLogTab();
 
     // Controls tied to one ps2x.ini option. Each reloads with the file and writes it when changed.

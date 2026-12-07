@@ -109,6 +109,9 @@ folder, and the `mc0` memory card is found next to it. If either is missing, set
 | Controls | Keyboard and controller bindings for every PS2 button and stick direction |
 | Video | Aspect ratio, window size, full screen, vsync, internal resolution, fog distance, sharpening, renderer, full-height picture |
 | Picture | PCSX2's blending, texture filtering, trilinear, dithering and upscaling fixes |
+| Sound | Volume and controller vibration |
+| Saves | How often the memory card is backed up to `mc0-backups`, and how many backups are kept |
+| Game | Fast loading, and whether the launcher checks for a newer release |
 | Log | Game output and the console log file's path |
 
 The game is drawn by PCSX2's GS. F5 steps the internal resolution from 1x to 8x while playing and
@@ -142,7 +145,7 @@ captured buttons mean the same thing in both.
 
 ## Where options are kept
 
-The launcher keeps no settings of its own. Each option on the Video and Picture tabs is a
+The launcher keeps no settings of its own. Each option on the Video, Picture, Sound, Saves and Game tabs is a
 `NAME=value` line in `ps2x.ini` in the game's folder (the folder of the game ELF, `iso_extracted\`). It is written as
 soon as an option changes, and only options that differ from the game's default get a line. The
 game reads the file itself, so the options also apply when it is started without the launcher.
