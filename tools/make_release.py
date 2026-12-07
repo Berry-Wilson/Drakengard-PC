@@ -44,7 +44,7 @@ DEVELOPER_ONLY = ("tools/testing/", "tools/make_release.py", "tools/make_launche
                   "tools/build_launcher.py",
                   "tools/elf_analyzer.py", "tools/fpk_unpacker.py")
 # FetchContent names, taken from setup's build (out/build-game/_deps); setup_game.py passes deps/<name> as FETCHCONTENT_SOURCE_DIR_<NAME>.
-DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "toml11"]
+DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "sdl3", "toml11", "zstd"]
 # Test data and samples nothing builds, some of it foreign ELFs.
 SKIP_DEPENDENCY_DIRS = {"tests", "test", "fuzz", "benchmarks"}
 
