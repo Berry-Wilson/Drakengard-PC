@@ -157,6 +157,9 @@ namespace drakengard_widescreen
         runtime.registerFunction(0x002BA0ECu, hookHudElement<Edge::Left, func_002BA0EC_0x2ba0ec>);  // gauges
         runtime.registerFunction(0x002B47E0u, hookHudElement<Edge::Left, func_002B47E0_0x2b47e0>);  // chain counter
         runtime.registerFunction(0x002B7C30u, hookDialogBox<func_002B7C30_0x2b7c30>);  // dialog box
+        // A twin of the dialog box, which the caller (func_0019B2F4) picks by a mode field: some missions,
+        // such as Chapter 1 Verse 9, show their lines with this one.
+        runtime.registerFunction(0x002B896Cu, hookDialogBox<func_002B896C_0x2b896c>);
         // On the dragon the dialog box is drawn through func_0020B558, which ends in a jump to the
         // function above; the recompiler turns that into a direct call, which no hook sees.
         runtime.registerFunction(0x0020B558u, hookDialogBox<func_0020B558_0x20b558>);
