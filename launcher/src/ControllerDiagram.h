@@ -11,8 +11,8 @@
 
 class QLabel;
 
-// One PS2 input on the diagram: its name, then the key and controller input bound to it.
-// Clicking it starts listening for either; right-clicking offers to clear them.
+// One PS2 input on the diagram: its name, then the key or controller input bound to it.
+// Clicking it starts listening for either; right-clicking offers to unbind it.
 class BindingBox : public QFrame
 {
     Q_OBJECT
@@ -36,6 +36,7 @@ protected:
 
 private:
     void updateStyle();
+    void showBindings();
 
     QLabel *m_title = nullptr;
     QLabel *m_keys = nullptr;
@@ -43,6 +44,7 @@ private:
     bool m_waiting = false;
     bool m_hover = false;
     QColor m_accent;
+    QString m_boundKeys, m_boundController;
 };
 
 // The controller picture with boxes placed around it, each joined by a line to the part it

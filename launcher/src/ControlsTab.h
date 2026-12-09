@@ -37,7 +37,7 @@ private:
     void startCapture(int action);
     void stopCapture();
     void finishCapture(const ps2x::input::Binding &binding, bool keyboard);
-    void clearBindings(int action, bool keys, bool controller);
+    void clearBindings(int action);
     // Bind all: every action in turn, each waiting for the next key or controller input.
     void startBindAll();
     void captureNext();
@@ -48,7 +48,15 @@ private:
     void refreshGamepadLabel();
     void save();
     void setStatus(const QString &text);
-    QString conflictNote(const ps2x::input::Binding &binding, int action, bool keyboard) const;
+    void autoBind();
+    QString inputLabel(const ps2x::input::Binding &binding) const;
+    // The PS2 sticks follow a whole controller stick (the [sticks] settings), not per-direction bindings.
+    ps2x::input::StickSettings *stickFor(int action);
+    QString stickLabel(int action) const;
+    // One input per PS2 button, and each input on one PS2 button. A file from before this rule, or
+    // the game's defaults, are brought to it before the first change.
+    void makeSingle();
+    bool controllerConnected() const;
     std::optional<ps2x::input::Binding> detectGamepadInput(const std::vector<ps2x::input::GamepadState> &now) const;
 
     QString m_path;
@@ -59,6 +67,7 @@ private:
     int m_capturing = -1;
     std::vector<ps2x::input::GamepadState> m_baseline;
     GamepadReader m_pads;
+    ControllerFamily m_family = ControllerFamily::Unknown; // of the first controller connected
     QTimer m_pollTimer;
     QElapsedTimer m_captureClock;
 

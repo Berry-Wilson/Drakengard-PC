@@ -124,23 +124,34 @@ folder, pad recording or scripted presses, can be added to `ps2x.ini` by hand.
 
 The tab shows a controller with a box for each PS2 button, joined to it by a line; the stick
 directions are grouped under each stick. Click a box, then press a key or a controller button (or
-push a stick or trigger): whichever comes first is bound, and replaces that box's key or controller
-input. Each box shows both. Right-click a box to clear its key, its controller input or both; Escape
-or a second click cancels. Every controller connected counts. F1, F3, F5, F11 and F12 are kept for
+push a stick or trigger): whichever comes first is bound. Each PS2 button has one input, a key or a
+controller input, so the new one replaces whatever the box had. Each input also works one PS2
+button: one that another box had is taken off it, and that box is left unbound. Right-click a box to
+unbind it; Escape or a second click cancels. Every controller connected counts. F1, F3 and F5 to F12 are kept for
 the game. If a controller was connected after the launcher started, press **Find controllers**.
 
 - **Bind all** goes through every PS2 button and stick direction in turn, lighting up each box and
   binding it to the next key or controller input pressed. **Skip** leaves one as it is; **Stop**,
   Escape, or clicking a box ends the run. Inputs bound so far are kept.
+- **Auto Bind** finds the connected controller and binds every PS2 button to it in the standard
+  layout, which unbinds the keys. Controller inputs are bound by position (the bottom face button
+  is Cross), so that layout suits any controller GLFW knows.
+- The stick directions show the controller stick that moves them, from the `[sticks]` section of
+  `controls.ini`. A controller stick moves a whole PS2 stick, so binding one of its directions to
+  something else, or unbinding it, takes the controller stick off all four.
+- With an Xbox, PlayStation or Nintendo controller connected, the boxes use its own button names
+  (A, Cross or B for the bottom button). Other controllers get generic names such as "South".
 - **Unbind All** removes every key and controller binding at once, after asking. **Restore
-  defaults** brings back the default controls.
+  defaults** brings back the default controller layout if a controller is connected, otherwise the
+  default keyboard layout (one key per PS2 button).
 
-The picture is `launcher/res/controller.png`, built into the exe as a Qt resource. The file format allows two keys and two controller inputs per PS2 input; a second one added to
-`controls.ini` by hand shows in its box as "first / second", and binding the box replaces both.
+The picture is `launcher/res/controller.png`, built into the exe as a Qt resource. The file format allows two keys and two controller inputs per PS2 button, and the game reads them
+all; without a `controls.ini` it has both the keyboard and the controller layout. The tab shows what
+the file holds, and on the first change brings it to one input per button: where a button has both,
+it keeps the controller input if a controller is connected, otherwise the key.
 
 Changes are saved at once to `controls.ini` in the game's folder, or to the file `PS2X_CONTROLS`
-names in `ps2x.ini`, a readable text file. The game reads the same file, and otherwise uses the defaults shown on
-the tab. The launcher reads controllers with GLFW 3.4, the same library and version as the game, so
+names in `ps2x.ini`, a readable text file. The game reads the same file. The launcher reads controllers with GLFW 3.4, the same library and version as the game, so
 captured buttons mean the same thing in both.
 
 ## Where options are kept

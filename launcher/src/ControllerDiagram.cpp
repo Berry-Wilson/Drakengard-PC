@@ -42,17 +42,33 @@ BindingBox::BindingBox(const QString &title, QWidget *parent) : QFrame(parent)
 
     setCursor(Qt::PointingHandCursor);
     setToolTip("Click, then press a key or a controller button, trigger or stick direction.\n"
-               "Right-click to clear.");
+               "Right-click to unbind.");
     updateStyle();
 }
 
+// One line: the input bound, marked Key or Pad, since a key and a controller button can share a name
+// such as A. The second line is only for the prompt while waiting.
+// The box's title is drawn in its line color (setAccent); the Key or Pad label is grey.
 void BindingBox::setBindings(const QString &keys, const QString &controller)
 {
-    const auto line = [](const char *kind, const QString &value) {
+    m_boundKeys = keys;
+    m_boundController = controller;
+    showBindings();
+}
+
+void BindingBox::showBindings()
+{
+    const auto part = [](const char *kind, const QString &value) {
         return QString("<span style='color:gray'>%1</span>&nbsp;%2").arg(kind, value.toHtmlEscaped());
     };
-    m_keys->setText(line("Key", keys));
-    m_controller->setText(line("Pad", controller));
+    QStringList parts;
+    if (!m_boundKeys.isEmpty())
+        parts << part("Key", m_boundKeys);
+    if (!m_boundController.isEmpty())
+        parts << part("Pad", m_boundController);
+    m_keys->setText(parts.isEmpty() ? "<span style='color:gray'>Unbound</span>" : parts.join("&nbsp;&nbsp;"));
+    m_controller->clear();
+    m_controller->setVisible(false);
 }
 
 void BindingBox::setWaiting(bool waiting)
@@ -62,6 +78,7 @@ void BindingBox::setWaiting(bool waiting)
     {
         m_keys->setText("<i>Press a key</i>");
         m_controller->setText("<i>or a controller input...</i>");
+        m_controller->setVisible(true);
     }
     updateStyle();
 }
@@ -69,6 +86,7 @@ void BindingBox::setWaiting(bool waiting)
 void BindingBox::setAccent(const QColor &color)
 {
     m_accent = color;
+    m_title->setStyleSheet(QString("color: %1;").arg(color.name()));
     updateStyle();
 }
 

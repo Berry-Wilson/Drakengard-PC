@@ -16,7 +16,9 @@
 #include <QScrollBar>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 using namespace ps2x::input;
 
@@ -170,6 +172,66 @@ namespace
         }
     }
 
+    // Button names as printed on each maker's controllers, in GamepadButton's order. Nintendo's are
+    // by position too: the bottom button, South, is B on a Switch controller.
+    const char *const kXboxButtons[] = {"A", "B", "X", "Y", "LB", "RB", "View", "Menu", "Xbox Button",
+                                        "Left Stick Press", "Right Stick Press", "D-Pad Up", "D-Pad Right",
+                                        "D-Pad Down", "D-Pad Left"};
+    const char *const kPlayStationButtons[] = {"Cross", "Circle", "Square", "Triangle", "L1", "R1", "Share",
+                                               "Options", "PS Button", "L3", "R3", "D-Pad Up", "D-Pad Right",
+                                               "D-Pad Down", "D-Pad Left"};
+    const char *const kNintendoButtons[] = {"B", "A", "Y", "X", "L", "R", "Minus", "Plus", "Home",
+                                            "Left Stick Press", "Right Stick Press", "D-Pad Up", "D-Pad Right",
+                                            "D-Pad Down", "D-Pad Left"};
+    static_assert(std::size(kXboxButtons) == kGamepadButtonCount && std::size(kPlayStationButtons) == kGamepadButtonCount &&
+                  std::size(kNintendoButtons) == kGamepadButtonCount);
+
+    // The default layout for one kind of input: the game's defaults for that kind alone, with one
+    // key per PS2 button. The game itself, without a controls file, has both.
+    Bindings defaultLayout(bool controller)
+    {
+        Bindings b = Bindings::defaults();
+        for (int action = 0; action < kActionCount; ++action)
+        {
+            if (controller)
+                b.keyboard[action] = {};
+            else
+            {
+                b.keyboard[action][1] = {};
+                b.controller[action] = {};
+            }
+        }
+        if (!controller)
+        {
+            b.leftStick.source = StickSettings::Source::None;
+            b.rightStick.source = StickSettings::Source::None;
+        }
+        return b;
+    }
+
+    // The controller stick an axis belongs to, if it is a stick axis.
+    std::optional<StickSettings::Source> stickOfAxis(const Binding &binding)
+    {
+        if (binding.kind != Binding::Kind::Axis)
+            return std::nullopt;
+        if (binding.code == static_cast<int>(GamepadAxis::LeftX) || binding.code == static_cast<int>(GamepadAxis::LeftY))
+            return StickSettings::Source::LeftStick;
+        if (binding.code == static_cast<int>(GamepadAxis::RightX) || binding.code == static_cast<int>(GamepadAxis::RightY))
+            return StickSettings::Source::RightStick;
+        return std::nullopt;
+    }
+
+    QString familyName(ControllerFamily family)
+    {
+        switch (family)
+        {
+        case ControllerFamily::Xbox: return "Xbox";
+        case ControllerFamily::PlayStation: return "PlayStation";
+        case ControllerFamily::Nintendo: return "Nintendo";
+        default: return {};
+        }
+    }
+
     // Each box's line color: the face buttons match the picture, the rest go by group.
     QColor lineColor(Action action)
     {
@@ -189,7 +251,9 @@ namespace
         case Action::R2: return QColor(0xa78bfa);
         case Action::Start:
         case Action::Select: return QColor(0x2dd4bf);
-        default: return QColor(0xd1d5db); // sticks and L3/R3
+        case Action::L3:
+        case Action::R3: return QColor(0xa3e635); // lime, apart from every other group
+        default: return QColor(0xf7fc4c); // stick directions: yellow
         }
     }
 }
@@ -199,6 +263,8 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
 {
     if (QFileInfo::exists(m_path))
         loadFile(QDir::toNativeSeparators(m_path).toStdString(), m_bindings);
+    // Shown with one input per button from the start; the file is written at the first change.
+    makeSingle();
 
     m_diagram = new ControllerDiagram;
     constexpr double W = 176, H = 56, Left = 10, Right = ControllerDiagram::kWidth - 10 - W;
@@ -278,10 +344,13 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
     connect(defaults, &QPushButton::clicked, this, [this] {
         endBindAll();
         stopCapture();
-        m_bindings = Bindings::defaults();
+        const bool controller = controllerConnected();
+        m_bindings = defaultLayout(controller);
         save();
         refresh();
-        setStatus("Restored the default controls.");
+        setStatus(controller ? "Restored the default controller layout, since a controller is connected. Keys are unbound."
+                             : "Restored the default keyboard layout. With a controller connected, this gives the "
+                               "controller layout instead.");
     });
     auto *clearAll = new QPushButton("Unbind All");
     clearAll->setToolTip("Remove every key and controller binding.");
@@ -307,6 +376,8 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
             m_bindings.keyboard[action] = {};
             m_bindings.controller[action] = {};
         }
+        m_bindings.leftStick.source = StickSettings::Source::None;
+        m_bindings.rightStick.source = StickSettings::Source::None;
         save();
         refresh();
         setStatus("Cleared every key and controller binding.");
@@ -319,6 +390,11 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
         m_pads.rescan();
         refreshGamepadLabel();
     });
+
+    auto *autoBindButton = new QPushButton("Auto Bind");
+    autoBindButton->setToolTip("Find the connected controller and bind every controller input to the standard layout "
+                               "for it. Keys are unbound, since each PS2 button has one input.");
+    connect(autoBindButton, &QPushButton::clicked, this, &ControlsTab::autoBind);
 
     m_bindAllButton = new QPushButton("Bind all");
     m_bindAllButton->setToolTip("Go through every PS2 button and stick direction in turn, binding each to the next key "
@@ -348,10 +424,11 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
     m_status->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     auto *bottom = new QHBoxLayout;
-    // Unbind All sits under Bind all.
-    auto *bindButtons = new QVBoxLayout;
-    bindButtons->addWidget(m_bindAllButton);
-    bindButtons->addWidget(clearAll);
+    // Auto Bind sits beside Bind all, and Unbind All under it.
+    auto *bindButtons = new QGridLayout;
+    bindButtons->addWidget(m_bindAllButton, 0, 0);
+    bindButtons->addWidget(autoBindButton, 0, 1);
+    bindButtons->addWidget(clearAll, 1, 0);
     bottom->addLayout(bindButtons);
     // Skip and the controller list line up with Bind all, on the top row.
     m_padLabel->setMinimumHeight(m_bindAllButton->sizeHint().height());
@@ -429,22 +506,65 @@ void ControlsTab::stopCapture()
     refresh();
 }
 
-// The new input replaces the box's keys (or controller inputs); the other kind is kept.
+// The new input replaces whatever the box had, key or controller, and is taken off any other box.
 void ControlsTab::finishCapture(const Binding &binding, bool keyboard)
 {
     const int action = m_capturing;
     stopCapture();
-    auto &inputs = keyboard ? m_bindings.keyboard[action] : m_bindings.controller[action];
-    for (Binding &slot : inputs)
-        slot = Binding{};
-    inputs[0] = binding;
+    makeSingle();
+    QStringList notes;
+
+    m_bindings.keyboard[action] = {};
+    m_bindings.controller[action] = {};
+    if (StickSettings *stick = stickFor(action); stick && stick->source != StickSettings::Source::None)
+    {
+        stick->source = StickSettings::Source::None;
+        notes << "The controller stick no longer moves this PS2 stick's other directions.";
+    }
+    (keyboard ? m_bindings.keyboard[action] : m_bindings.controller[action])[0] = binding;
+
+    QStringList takenFrom;
+    for (int a = 0; a < kActionCount; ++a)
+    {
+        if (a == action)
+            continue;
+        bool had = false;
+        const auto takeOff = [&](auto &inputs) {
+            for (Binding &slot : inputs)
+            {
+                if (slot == binding)
+                {
+                    slot = Binding{};
+                    had = true;
+                }
+            }
+        };
+        takeOff(m_bindings.keyboard[a]);
+        takeOff(m_bindings.controller[a]);
+        if (had)
+            takenFrom << m_names[a];
+    }
+    // A controller stick that moves a whole PS2 stick can't also be one direction of something else.
+    if (const auto source = stickOfAxis(binding))
+    {
+        for (StickSettings *stick : {&m_bindings.leftStick, &m_bindings.rightStick})
+        {
+            if (stick->source == *source)
+            {
+                stick->source = StickSettings::Source::None;
+                takenFrom << (stick == &m_bindings.leftStick ? "the Left Stick" : "the Right Stick");
+            }
+        }
+    }
+    if (!takenFrom.isEmpty())
+        notes.prepend(QString("It was taken off %1, which %2 now unbound.")
+                          .arg(takenFrom.join(", "), takenFrom.size() == 1 ? "is" : "are"));
+
     save();
     refresh();
-    QString text = QString("%1 is now %2.").arg(m_names[action],
-                                               QString::fromStdString(bindingLabel(binding)));
-    const QString conflict = conflictNote(binding, action, keyboard);
-    if (!conflict.isEmpty())
-        text += " " + conflict;
+    QString text = QString("%1 is now %2.").arg(m_names[action], inputLabel(binding));
+    if (!notes.isEmpty())
+        text += " " + notes.join(" ");
     setStatus(text);
 
     if (m_bindAll)
@@ -497,27 +617,29 @@ void ControlsTab::endBindAll(const QString &message)
         setStatus(message);
 }
 
-void ControlsTab::clearBindings(int action, bool keys, bool controller)
+void ControlsTab::clearBindings(int action)
 {
     stopCapture();
-    if (keys)
-        m_bindings.keyboard[action] = {};
-    if (controller)
-        m_bindings.controller[action] = {};
+    makeSingle();
+    m_bindings.keyboard[action] = {};
+    m_bindings.controller[action] = {};
+    StickSettings *stick = stickFor(action);
+    const bool hadStick = stick && stick->source != StickSettings::Source::None;
+    if (hadStick)
+        stick->source = StickSettings::Source::None;
     save();
     refresh();
-    setStatus(QString("Cleared %1 for %2.")
-                  .arg(keys && controller ? "the bindings" : keys ? "the keys" : "the controller inputs",
-                       m_names[action]));
+    QString text = QString("Unbound %1.").arg(m_names[action]);
+    if (hadStick)
+        text += " The controller stick is unbound from all four directions, since it moves the PS2 stick as a whole.";
+    setStatus(text);
 }
 
 void ControlsTab::showClearMenu(int action, const QPoint &globalPos)
 {
     stopCapture();
     QMenu menu(this);
-    menu.addAction("Clear key", this, [this, action] { clearBindings(action, true, false); });
-    menu.addAction("Clear controller input", this, [this, action] { clearBindings(action, false, true); });
-    menu.addAction("Clear both", this, [this, action] { clearBindings(action, true, true); });
+    menu.addAction("Unbind", this, [this, action] { clearBindings(action); });
     menu.exec(globalPos);
 }
 
@@ -622,65 +744,178 @@ void ControlsTab::pollGamepads()
     }
 }
 
-QString ControlsTab::conflictNote(const Binding &binding, int action, bool keyboard) const
+bool ControlsTab::controllerConnected() const
 {
-    QStringList others;
-    for (int a = 0; a < kActionCount; ++a)
-    {
-        if (a == action)
-            continue;
-        const auto check = [&](const auto &bindings) {
-            for (const Binding &b : bindings)
-            {
-                if (b == binding)
-                {
-                    others << m_names[a];
-                    return;
-                }
-            }
-        };
-        if (keyboard)
-            check(m_bindings.keyboard[a]);
+    return !m_pads.controllers().empty();
+}
+
+// Where a PS2 button has both a key and a controller input, the controller is kept if one is
+// connected, otherwise the key. Second inputs go, and an input on several buttons stays on the first.
+void ControlsTab::makeSingle()
+{
+    const bool keepController = controllerConnected();
+    std::vector<Binding> seen;
+    const auto firstUse = [&seen](Binding &slot) {
+        if (slot.isNone())
+            return;
+        if (std::find(seen.begin(), seen.end(), slot) != seen.end())
+            slot = Binding{};
         else
-            check(m_bindings.controller[a]);
+            seen.push_back(slot);
+    };
+    for (int action = 0; action < kActionCount; ++action)
+    {
+        auto &keys = m_bindings.keyboard[action];
+        auto &pads = m_bindings.controller[action];
+        // The first input of each kind moves to the first slot.
+        const auto firstOf = [](auto &inputs) {
+            for (Binding &slot : inputs)
+            {
+                if (!slot.isNone())
+                    return slot;
+            }
+            return Binding{};
+        };
+        const Binding key = firstOf(keys), pad = firstOf(pads);
+        keys = {};
+        pads = {};
+        keys[0] = key;
+        pads[0] = pad;
+
+        StickSettings *stick = stickFor(action);
+        const bool hasStick = stick && stick->source != StickSettings::Source::None;
+        const bool hasKey = !key.isNone(), hasPad = !pad.isNone() || hasStick;
+        if (hasKey && hasPad)
+        {
+            if (keepController)
+                keys[0] = {};
+            else
+            {
+                pads[0] = {};
+                if (hasStick)
+                    stick->source = StickSettings::Source::None;
+            }
+        }
+        else if (!pad.isNone() && hasStick)
+            pads[0] = {}; // the stick already drives this direction
+        firstUse(keys[0]);
+        firstUse(pads[0]);
     }
-    if (others.isEmpty())
-        return {};
-    return QString("It is also bound to %1, and will press both.").arg(others.join(", "));
 }
 
 void ControlsTab::refresh()
 {
-    const auto describe = [](const auto &inputs) {
+    const auto describe = [this](const auto &inputs, const QString &first = {}) {
         QStringList names;
+        if (!first.isEmpty())
+            names << first;
         for (const Binding &binding : inputs)
         {
             if (!binding.isNone())
-                names << QString::fromStdString(bindingLabel(binding));
+                names << inputLabel(binding);
         }
-        return names.isEmpty() ? QStringLiteral("—") : names.join(" / ");
+        return names.join(" / ");
     };
     for (int action = 0; action < kActionCount; ++action)
     {
         if (action != m_capturing && m_boxes[action])
-            m_boxes[action]->setBindings(describe(m_bindings.keyboard[action]), describe(m_bindings.controller[action]));
+            m_boxes[action]->setBindings(describe(m_bindings.keyboard[action]), describe(m_bindings.controller[action], stickLabel(action)));
     }
 }
 
 void ControlsTab::refreshGamepadLabel()
 {
-    const std::vector<std::string> names = m_pads.names();
+    const std::vector<ControllerInfo> pads = m_pads.controllers();
     if (!m_pads.ready())
         m_padLabel->setText("Controllers can't be read on this system.");
-    else if (names.empty())
+    else if (pads.empty())
         m_padLabel->setText("No controller connected.");
     else
     {
         QStringList list;
-        for (const std::string &name : names)
-            list << QString::fromStdString(name);
+        for (const ControllerInfo &pad : pads)
+            list << QString::fromStdString(pad.name);
         m_padLabel->setText("Controllers: " + list.join(", "));
     }
+    // The boxes use the first controller's button names.
+    const ControllerFamily family = pads.empty() ? ControllerFamily::Unknown : pads.front().family;
+    if (family != m_family)
+    {
+        m_family = family;
+        refresh();
+    }
+}
+
+// Controller inputs are bound by position, so the standard layout suits every controller GLFW knows:
+// Auto Bind finds the controller and binds every PS2 button to it, which unbinds the keys (one input
+// per button). The boxes then use the controller's own button names.
+void ControlsTab::autoBind()
+{
+    endBindAll();
+    stopCapture();
+    m_pads.rescan();
+    refreshGamepadLabel();
+    const std::vector<ControllerInfo> pads = m_pads.controllers();
+    if (pads.empty())
+    {
+        setStatus(m_pads.ready() ? "No controller found. Connect one, then press Auto Bind again."
+                                 : "Controllers can't be read on this system.");
+        return;
+    }
+    m_bindings = defaultLayout(true);
+    save();
+    refresh();
+    const QString found = familyName(pads.front().family);
+    setStatus(QString("Found %1%2. Every PS2 button is bound to it in the standard layout: %3 is Cross, %4 is Circle. "
+                      "Keys are unbound.")
+                  .arg(QString::fromStdString(pads.front().name), found.isEmpty() ? "" : " (" + found + ")",
+                       inputLabel(Binding::button(GamepadButton::South)), inputLabel(Binding::button(GamepadButton::East))));
+}
+
+StickSettings *ControlsTab::stickFor(int action)
+{
+    if (action >= static_cast<int>(Action::RightStickUp))
+        return &m_bindings.rightStick;
+    if (action >= static_cast<int>(Action::LeftStickUp))
+        return &m_bindings.leftStick;
+    return nullptr;
+}
+
+// The controller stick and direction a PS2 stick direction follows: "Left Stick Up", or "Left Stick
+// Down" with the vertical axis inverted. Empty when the PS2 stick has no controller stick.
+QString ControlsTab::stickLabel(int action) const
+{
+    const StickSettings *stick = const_cast<ControlsTab *>(this)->stickFor(action);
+    if (!stick || stick->source == StickSettings::Source::None)
+        return {};
+    const int direction = (action - static_cast<int>(Action::LeftStickUp)) % 4; // up, down, left, right
+    const bool vertical = direction < 2;
+    const bool inverted = vertical ? stick->invertY : stick->invertX;
+    static const char *const kDirections[] = {"Up", "Down", "Left", "Right"};
+    const int shown = inverted ? direction ^ 1 : direction;
+    return QString("%1 Stick %2").arg(stick->source == StickSettings::Source::LeftStick ? "Left" : "Right", kDirections[shown]);
+}
+
+QString ControlsTab::inputLabel(const Binding &binding) const
+{
+    const char *const *buttons = m_family == ControllerFamily::Xbox          ? kXboxButtons
+                                 : m_family == ControllerFamily::PlayStation ? kPlayStationButtons
+                                 : m_family == ControllerFamily::Nintendo    ? kNintendoButtons
+                                                                             : nullptr;
+    if (buttons && binding.kind == Binding::Kind::Button && binding.code >= 0 && binding.code < kGamepadButtonCount)
+        return buttons[binding.code];
+    if (buttons && binding.kind == Binding::Kind::Axis &&
+        (binding.code == static_cast<int>(GamepadAxis::LeftTrigger) || binding.code == static_cast<int>(GamepadAxis::RightTrigger)))
+    {
+        const bool left = binding.code == static_cast<int>(GamepadAxis::LeftTrigger);
+        switch (m_family)
+        {
+        case ControllerFamily::Xbox: return left ? "LT" : "RT";
+        case ControllerFamily::PlayStation: return left ? "L2" : "R2";
+        default: return left ? "ZL" : "ZR";
+        }
+    }
+    return QString::fromStdString(bindingLabel(binding));
 }
 
 void ControlsTab::save()
