@@ -365,8 +365,8 @@ QWidget *MainWindow::buildSavesTab()
                              "15"));
     form->addRow("Backups to Keep",
                  optionCombo("PS2X_MEMCARD_BACKUPS",
-                             {{"3 (Default)", ""}, {"5", "5"}, {"10", "10"}},
-                             "Older backups are deleted.", "3"));
+                             {{"None", "0"}, {"3 (Default)", ""}, {"5", "5"}, {"10", "10"}},
+                             "Older backups are deleted. None turns backups off.", "3"));
     return tab;
 }
 

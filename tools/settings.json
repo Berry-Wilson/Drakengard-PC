@@ -29,7 +29,7 @@
     {"name": "PS2X_VOLUME", "group": "Game", "values": "0-100", "default": "100", "help": "The master volume in percent: everything the game plays, movies included. F9 and F10 turn it down and up in tens while playing."},
     {"name": "PS2X_RUMBLE", "group": "Game", "values": "0-100", "default": "100", "help": "How strongly the controller vibrates when the game makes the DualShock 2 vibrate, in percent; 0 turns vibration off. Works with Xbox, PlayStation and Switch controllers (through SDL3)."},
     {"name": "PS2X_MEMCARD_BACKUP_MINUTES", "group": "Game", "values": "minutes", "default": "15", "help": "How often the memory card is backed up to mc0-backups beside it, while playing; one is also made when the game starts and when it closes. Only a card that changed since the newest backup is copied. 0 turns backups off."},
-    {"name": "PS2X_MEMCARD_BACKUPS", "group": "Game", "values": "a number", "default": "3", "help": "How many memory card backups to keep; older ones are deleted."},
+    {"name": "PS2X_MEMCARD_BACKUPS", "group": "Game", "values": "a number", "default": "3", "help": "How many memory card backups to keep; older ones are deleted. 0 keeps none, which turns backups off."},
     {"name": "PS2X_INPUT_RECORD", "group": "Game", "values": "a file path", "default": "", "help": "Records pad input to this file."},
     {"name": "PS2X_INPUT_REPLAY", "group": "Game", "values": "a file path", "default": "", "help": "Plays a recording back instead of live input, then hands control back."},
     {"name": "PS2X_VIF1_THREAD", "group": "Game", "values": "0, 1", "default": "1", "help": "0 keeps graphics data handling on the game's thread (slower; for comparing)."},
