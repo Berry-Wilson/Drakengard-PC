@@ -305,9 +305,15 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
         {Action::RightStickLeft, "Left", {RightStickX + 8, StickTop + H + 6, SW, H}, noLine},
         {Action::RightStickRight, "Right", {RightStickX + 8 + SW + 6, StickTop + H + 6, SW, H}, noLine},
     };
-    const double groupWidth = 2 * SW + 6 + 16, groupHeight = ControllerDiagram::kHeight - GroupTop - 2;
+    const double groupWidth = 2 * SW + 6 + 16, groupHeight = 2 * H + 6 + 22 + 10;
     m_diagram->addGroup("Left Stick", {LeftStickX, GroupTop, groupWidth, groupHeight}, {163, 191}, lineColor(Action::LeftStickUp));
     m_diagram->addGroup("Right Stick", {RightStickX, GroupTop, groupWidth, groupHeight}, {295, 191}, lineColor(Action::RightStickUp));
+    // The keys the game keeps for itself (isReservedKey), under the sticks.
+    const double keyRowTop = GroupTop + groupHeight + 10;
+    m_diagram->setKeyRow({10, keyRowTop, ControllerDiagram::kWidth - 20, ControllerDiagram::kHeight - keyRowTop - 2},
+                         {{"F1", "Statistics"}, {"F3", "Speed"}, {"F5", "Int. Resolution"}, {"F6", "Save State"},
+                          {"F7", "State Slot"}, {"F8", "Load State"}, {"F9", "Volume -"}, {"F10", "Volume +"},
+                          {"F11", "Full Screen"}, {"F12", "Screenshot"}});
     m_boxes.assign(kActionCount, nullptr);
     for (const Place &place : places)
     {

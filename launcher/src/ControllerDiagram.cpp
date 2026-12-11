@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QEnterEvent>
+#include <QFontMetricsF>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -145,6 +146,13 @@ void ControllerDiagram::addGroup(const QString &title, const QRectF &rect, const
     m_groups.push_back({title, rect, anchor, color});
 }
 
+void ControllerDiagram::setKeyRow(const QRectF &rect, const QList<QPair<QString, QString>> &keys)
+{
+    m_keyRowRect = rect;
+    m_keyRow = keys;
+    update();
+}
+
 double ControllerDiagram::scale() const
 {
     return std::min(width() / kWidth, height() / kHeight);
@@ -219,5 +227,56 @@ void ControllerDiagram::paintEvent(QPaintEvent *)
     {
         if (placed.anchor.x() >= 0)
             connect(placed.rect, placed.anchor, placed.color);
+    }
+    paintKeyRow(painter);
+}
+
+// Each key as a small key cap, then what it does, all on one centered row. Should the row not fit,
+// its text is made smaller until it does.
+void ControllerDiagram::paintKeyRow(QPainter &painter)
+{
+    if (m_keyRow.isEmpty())
+        return;
+    constexpr double CapPad = 5, CapGap = 5, ItemGap = 12, CapHeight = 22;
+
+    painter.setPen(QPen(palette().color(QPalette::Mid), 1));
+    painter.setBrush(palette().color(QPalette::Window));
+    painter.drawRoundedRect(m_keyRowRect, 8, 8);
+
+    QFont text = font();
+    QFont bold = text;
+    bold.setBold(true);
+    const auto rowWidth = [&] {
+        const QFontMetricsF boldMetrics(bold), metrics(text);
+        double width = -ItemGap;
+        for (const auto &[key, action] : m_keyRow)
+            width += boldMetrics.horizontalAdvance(key) + 2 * CapPad + CapGap + metrics.horizontalAdvance(action) + ItemGap;
+        return width;
+    };
+    const double room = m_keyRowRect.width() - 20;
+    while (rowWidth() > room && text.pointSizeF() > 6)
+    {
+        text.setPointSizeF(text.pointSizeF() - 0.5);
+        bold.setPointSizeF(text.pointSizeF());
+    }
+
+    const QFontMetricsF boldMetrics(bold), metrics(text);
+    const QColor cap = palette().color(QPalette::Window).lighter(160);
+    const double top = m_keyRowRect.center().y() - CapHeight / 2;
+    double x = m_keyRowRect.center().x() - rowWidth() / 2;
+    for (const auto &[key, action] : m_keyRow)
+    {
+        const QRectF capRect(x, top, boldMetrics.horizontalAdvance(key) + 2 * CapPad, CapHeight);
+        painter.setPen(QPen(palette().color(QPalette::Mid), 1));
+        painter.setBrush(cap);
+        painter.drawRoundedRect(capRect, 4, 4);
+        painter.setFont(bold);
+        painter.setPen(palette().color(QPalette::WindowText));
+        painter.drawText(capRect, Qt::AlignCenter, key);
+        x = capRect.right() + CapGap;
+        const double width = metrics.horizontalAdvance(action);
+        painter.setFont(text);
+        painter.drawText(QRectF(x, top, width + 1, CapHeight), Qt::AlignLeft | Qt::AlignVCenter, action);
+        x += width + ItemGap;
     }
 }

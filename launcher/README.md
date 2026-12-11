@@ -128,7 +128,7 @@ push a stick or trigger): whichever comes first is bound. Each PS2 button has on
 controller input, so the new one replaces whatever the box had. Each input also works one PS2
 button: one that another box had is taken off it, and that box is left unbound. Right-click a box to
 unbind it; Escape or a second click cancels. Every controller connected counts. F1, F3 and F5 to F12 are kept for
-the game. If a controller was connected after the launcher started, press **Find controllers**.
+the game; a row under the sticks lists what each does. If a controller was connected after the launcher started, press **Find controllers**.
 
 - **Bind all** goes through every PS2 button and stick direction in turn, lighting up each box and
   binding it to the next key or controller input pressed. **Skip** leaves one as it is; **Stop**,

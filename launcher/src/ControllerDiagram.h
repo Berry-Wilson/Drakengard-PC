@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
+#include <QPair>
 #include <QFrame>
 #include <QPixmap>
 #include <QPointF>
@@ -8,6 +10,8 @@
 #include <QWidget>
 
 #include <vector>
+
+class QPainter;
 
 class QLabel;
 
@@ -55,7 +59,7 @@ class ControllerDiagram : public QWidget
 
 public:
     static constexpr double kWidth = 980;
-    static constexpr double kHeight = 620;
+    static constexpr double kHeight = 672;
 
     explicit ControllerDiagram(QWidget *parent = nullptr);
 
@@ -64,9 +68,12 @@ public:
     void addBox(BindingBox *box, const QRectF &rect, const QPointF &anchor = {-1, -1}, const QColor &color = {});
     // A titled frame around several boxes, with one line to the picture.
     void addGroup(const QString &title, const QRectF &rect, const QPointF &anchor, const QColor &color = {});
+    // A frame of keys and what each does, such as {"F12", "Screenshot"}, on one centered row.
+    void setKeyRow(const QRectF &rect, const QList<QPair<QString, QString>> &keys);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void paintKeyRow(QPainter &painter);
     void resizeEvent(QResizeEvent *event) override;
 
 private:
@@ -91,6 +98,8 @@ private:
     };
 
     QPixmap m_picture;
+    QRectF m_keyRowRect;
+    QList<QPair<QString, QString>> m_keyRow;
     std::vector<Placed> m_boxes;
     std::vector<Group> m_groups;
 };
