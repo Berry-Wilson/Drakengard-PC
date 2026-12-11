@@ -46,6 +46,7 @@
     {"name": "PS2X_PCSX2_MOVIE_RENDERER", "group": "Developer: running", "values": "hardware", "default": "software during movies", "help": "Movies are drawn with PCSX2's software renderer, as its GPU renderers garble them. hardware keeps the GPU renderer, for checking that corruption."},
     {"name": "PS2X_PCSX2_MERGE_SPRITE", "group": "Developer: running", "values": "0, 1", "default": "1", "help": "Upscaling fix; only matters above 1x. On (PCSX2's game database sets it for Drakengard), it removes the vertical lines over full-screen effects such as combo attacks. This build merges only sprites that cover every pixel between them, so distant enemies are not stretched."},
     {"name": "PS2X_PCSX2_NATIVE_SCALING", "group": "Developer: running", "values": "PCSX2's native scaling modes, from 0", "default": "1", "help": "Upscaling fix; only matters above 1x. 1 (Normal) draws low-resolution effects such as the bloom at the PS2's resolution; with 0 a bright band shows on the right edge during combo attacks."},
+    {"name": "PS2X_CHECK_UPDATES", "group": "Developer: running", "reader": "launcher", "values": "0, 1", "default": "1", "help": "Read by the launcher, not the game: 1 asks GitHub whether a newer release is out when the launcher opens, and offers its download page. Releases only; a git clone has no VERSION.txt and is never checked."},
     {"name": "PS2X_DUMP_FRAMES_DIR", "group": "Developer: running", "values": "a folder path", "default": "", "help": "Saves frames as PNGs there."},
     {"name": "PS2X_DUMP_FRAMES_EVERY", "group": "Developer: running", "values": "vsyncs", "default": "", "help": "Gap between saved frames."},
     {"name": "PS2X_DUMP_FRAMES_AFTER", "group": "Developer: running", "values": "seconds", "default": "0", "help": "Time before the first saved frame."},
@@ -81,7 +82,6 @@
     {"name": "PS2X_WATCH_VALUES", "group": "Developer: captures and tracing", "values": "1, i, b, j[:delta]", "default": "", "help": "Logs every write with its value; i, b and j keep only suspicious float values."},
     {"name": "PS2X_PEEK", "group": "Developer: captures and tracing", "values": "hexaddr:hexlength, comma separated", "default": "", "help": "Prints those memory ranges as floats at intervals."},
     {"name": "PS2X_PEEK_MS", "group": "Developer: captures and tracing", "values": "milliseconds", "default": "100", "help": "The interval for PS2X_PEEK."},
-    {"name": "PS2X_PEEK_HEX", "group": "Developer: captures and tracing", "values": "1", "default": "", "help": "Prints PS2X_PEEK ranges as hex words."},
-    {"name": "PS2X_CHECK_UPDATES", "group": "Launcher", "values": "0, 1", "default": "1", "help": "Read by the launcher, not the game: 1 asks GitHub whether a newer release is out when the launcher opens, and offers its download page. Releases only; a git clone has no VERSION.txt and is never checked."}
+    {"name": "PS2X_PEEK_HEX", "group": "Developer: captures and tracing", "values": "1", "default": "", "help": "Prints PS2X_PEEK ranges as hex words."}
   ]
 }

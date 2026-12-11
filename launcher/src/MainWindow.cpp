@@ -378,9 +378,6 @@ QWidget *MainWindow::buildGameTab()
     form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
                                         "Runs loading screens as fast as the PC allows (the mission load takes about a "
                                         "second instead of four). The music skips ahead by the time saved."));
-    form->addRow("Updates", optionCheck("Check for Updates", "PS2X_CHECK_UPDATES", true,
-                                        "When the launcher opens, asks GitHub whether a newer release of the port is out, "
-                                        "and offers to open its download page. Nothing is downloaded by itself."));
     return tab;
 }
 
