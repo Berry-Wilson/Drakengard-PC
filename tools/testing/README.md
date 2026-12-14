@@ -29,6 +29,8 @@ anything there can stand in for a file the zip is missing. Copy `clean_test_pc.p
   removing each one. Programs are uninstalled with their own uninstallers; folders, including old
   releases and the saves in them, go to the Recycle Bin. Older Visual C++ runtimes are left alone,
   because other programs use them and the release doesn't.
+- The lists of build tools, and how each is found and removed, are in `tools/build_tools.ps1`, which
+  the release's uninstaller (the launcher's Game tab) uses too: a change there changes both.
 - Restart Windows afterwards and list again: `PATH` changes only show once Windows has restarted.
 
 ## The regression check

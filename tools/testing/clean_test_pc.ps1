@@ -41,82 +41,11 @@ if ($Clean) {
     }
 }
 
-# ---- What counts --------------------------------------------------------------------------------
-
-# Installed programs, matched on their name in Apps & features, in the order they are removed:
-# Visual Studio first, because it holds on to the SDKs and the runtime.
-$Products = @(
-    @{ Kind = "Visual Studio";        Pattern = '^Visual Studio (Build Tools|Community|Professional|Enterprise)' },
-    @{ Kind = "Visual Studio";        Pattern = '^Microsoft Visual Studio Installer$' },
-    @{ Kind = "Windows SDK";          Pattern = '^Windows Software Development Kit' },
-    # Only the v14 runtime (2015 and later) is what the release's renderer uses; older ones are left alone.
-    @{ Kind = "Visual C++ runtime";   Pattern = '^Microsoft Visual C\+\+ (v14|2015|2017|2019|2022).*Redistributable' },
-    @{ Kind = "Python";               Pattern = '^Python \d+\.\d+\.\d+ \((32|64)-bit\)$|^Python Launcher$' },
-    @{ Kind = "Git";                  Pattern = '^Git( version [\d.]+)?$' },
-    @{ Kind = "CMake";                Pattern = '^CMake$' },
-    @{ Kind = "Ninja";                Pattern = '^Ninja' },
-    @{ Kind = "LLVM";                 Pattern = '^LLVM' },
-    @{ Kind = "MSYS2 / MinGW";        Pattern = '^MSYS2|MinGW' },
-    @{ Kind = "Qt";                   Pattern = '^Qt( \d|$)|^Qt Maintenance' }
-)
-
-# Programs a build would look for on PATH.
-$Commands = @("cl", "link", "python", "python3", "py", "pip", "git", "cmake", "ninja", "clang", "clang++", "gcc", "g++",
-              "mingw32-make", "qmake", "windeployqt")
-
-# Folders tools leave without an entry in Apps & features (aqtinstall's Qt, unpacked toolchains).
-$LooseFolders = @("C:\Qt", "C:\msys64", "C:\mingw64", "C:\llvm-mingw", "C:\Program Files\LLVM", "C:\Program Files\CMake",
-                  "$env:LOCALAPPDATA\Programs\Python", "C:\Python312", "C:\Python311", "C:\Python310")
+# The lists of build tools and how to find and remove them are shared with the release's
+# uninstaller: see tools/build_tools.ps1.
+. (Join-Path $PSScriptRoot "..\build_tools.ps1")
 
 # ---- Looking ------------------------------------------------------------------------------------
-
-function Get-InstalledPrograms {
-    $keys = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
-              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
-              "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*")
-    foreach ($key in $keys) {
-        Get-ItemProperty $key -ErrorAction SilentlyContinue |
-            Where-Object { $_.DisplayName -and $_.UninstallString -and -not $_.SystemComponent -and -not $_.ParentKeyName }
-    }
-}
-
-function Find-Products {
-    # An empty pattern matches every program on the PC, so refuse to run with one.
-    foreach ($product in $Products) {
-        if (-not ($product -is [hashtable]) -or [string]::IsNullOrWhiteSpace($product.Pattern)) {
-            throw "A product pattern is missing; nothing was searched or removed."
-        }
-    }
-    $installed = @(Get-InstalledPrograms)
-    $found = @()
-    $seen = @{}
-    foreach ($product in $Products) {
-        foreach ($p in $installed | Where-Object { $_.DisplayName -match $product.Pattern } | Sort-Object DisplayName) {
-            if ($seen.ContainsKey($p.DisplayName)) { continue }
-            $seen[$p.DisplayName] = $true
-            $found += [pscustomobject]@{ Kind = $product.Kind; Name = $p.DisplayName; Version = $p.DisplayVersion; Entry = $p }
-        }
-    }
-    $found
-}
-
-function Find-VisualStudioInstances {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    if (-not (Test-Path $vswhere)) { return @() }
-    $json = & $vswhere -all -products * -format json -utf8
-    if (-not $json) { return @() }
-    @($json | Out-String | ConvertFrom-Json)
-}
-
-function Find-Commands {
-    foreach ($name in $Commands) {
-        foreach ($c in @(Get-Command $name -CommandType Application -All -ErrorAction SilentlyContinue)) {
-            # Windows' "App execution alias" python.exe only opens the Store; it is no Python.
-            if ($c.Source -like "*\Microsoft\WindowsApps\*") { continue }
-            [pscustomobject]@{ Name = $name; Path = $c.Source }
-        }
-    }
-}
 
 function Find-ReleaseFolders {
     $roots = @([Environment]::GetFolderPath("UserProfile") + "\Downloads", [Environment]::GetFolderPath("Desktop"),
@@ -141,29 +70,6 @@ function Find-Variables {
 
 # ---- Removing -----------------------------------------------------------------------------------
 
-# The command that removes a program quietly, from what its installer registered.
-function Get-UninstallCommand($entry) {
-    if ($entry.QuietUninstallString) { return $entry.QuietUninstallString }
-    $u = $entry.UninstallString.Trim()
-    # The Visual Studio Installer takes its own flags; its uninstaller runs as registered.
-    if ($entry.DisplayName -eq "Microsoft Visual Studio Installer") { return $u }
-    if ($u -match '(?i)msiexec(\.exe)?\s+/[IX]\s*(\{[0-9A-F-]+\})') {
-        return "msiexec.exe /x $($Matches[2]) /passive /norestart"
-    }
-    if ($u -match '(?i)\\unins\d+\.exe"?\s*$') { return "$u /SILENT /NORESTART" }   # Inno Setup (Git)
-    if ($u -match '(?i)\s/uninstall\b') { return "$u /passive /norestart" }          # WiX bundles (VC++ runtime, Python)
-    $u
-}
-
-function Invoke-CommandLine($line) {
-    # Split "C:\path\to.exe" args, or C:\path\to.exe args, into the program and its arguments.
-    if ($line -match '^\s*"([^"]+)"\s*(.*)$' -or $line -match '^\s*(\S+)\s*(.*)$') {
-        $p = Start-Process -FilePath $Matches[1] -ArgumentList $Matches[2] -Wait -PassThru
-        return $p.ExitCode
-    }
-    throw "Can't run: $line"
-}
-
 $script:YesToAll = $false
 function Confirm-Step($question) {
     if ($script:YesToAll) { return $true }
@@ -178,19 +84,14 @@ function Confirm-Step($question) {
     }
 }
 
-function Remove-ToRecycleBin($path) {
-    Add-Type -AssemblyName Microsoft.VisualBasic
-    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($path, "OnlyErrorDialogs", "SendToRecycleBin")
-}
-
 # ---- Report -------------------------------------------------------------------------------------
 
 Write-Host "Looking for build tools and old releases on $env:COMPUTERNAME..." -ForegroundColor Cyan
-# PowerShell names ignore case: none of these may reuse a name from "What counts" ($Products and so on).
+# PowerShell names ignore case: none of these may reuse a name from build_tools.ps1 ($Products and so on).
 $foundVs = @(Find-VisualStudioInstances)
 $foundPrograms = @(Find-Products)
 $foundOnPath = @(Find-Commands)
-$foundFolders = @($LooseFolders | Where-Object { Test-Path $_ })
+$foundFolders = @(Find-LooseFolders)
 $foundReleases = @(Find-ReleaseFolders | Sort-Object -Unique)
 $foundVariables = @(Find-Variables)
 
@@ -234,16 +135,15 @@ Write-Host "Removing, one question each. Other programs may need the Visual C++ 
 Write-Host "reinstall it themselves, but say no if this PC is used for more than testing." -ForegroundColor Cyan
 $failed = @()
 
-$installer = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\setup.exe"
 foreach ($vs in $foundVs) {
     if (-not (Confirm-Step "Uninstall $($vs.displayName) from $($vs.installationPath)?")) { continue }
-    $code = (Start-Process $installer -ArgumentList @("uninstall", "--installPath", "`"$($vs.installationPath)`"", "--passive", "--norestart") -Wait -PassThru).ExitCode
+    $code = Uninstall-VisualStudio $vs.installationPath
     if ($code -ne 0 -and $code -ne 3010) { $failed += "$($vs.displayName) (exit code $code)" }
 }
 
 # Visual Studio's own entries go with its instances; read the list again before the rest.
 foreach ($p in @(Find-Products)) {
-    if ($p.Name -match '^Visual Studio (Build Tools|Community|Professional|Enterprise)') { continue }
+    if ($p.Name -match $VisualStudioEntry) { continue }
     if (-not (Confirm-Step "Uninstall $($p.Name) $($p.Version)?")) { continue }
     $line = Get-UninstallCommand $p.Entry
     Write-Host "  $line"

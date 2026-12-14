@@ -169,3 +169,25 @@ Lines the launcher doesn't know, and comments, are left as they are.
   (`launch_console.log` by default), which is rewritten on each start.
 - The game's stdout is buffered when it is not a console, so its lines can appear late or out of
   order against stderr.
+
+## Uninstalling
+
+Uninstall... on the Game tab removes a release from the PC. It only works in a release folder (one
+with `README.txt`, `THIRD_PARTY_NOTICES.txt` and no `.git`), so a developer's checkout can't be
+deleted from it. The window lists, with ticks:
+
+- the release folder, with its size;
+- what the release used outside it: a saves folder or controls file `ps2x.ini` points elsewhere (the
+  saves folder is not ticked, since another copy may share it), and the user's `PS2X_` environment
+  variables;
+- "Copy the saves, screenshots and settings first", to a folder the player picks (Documents by
+  default): the memory card and its backups, `screenshots`, `ps2x.ini` and the controls file;
+- build tools installed on their own (Visual Studio, the Visual C++ runtime, Python, Git, CMake...),
+  found by `tools/build_tools.ps1 -List`, none ticked.
+
+After a confirmation that names everything to be deleted, the launcher copies the saves (and stops,
+deleting nothing, if that fails), then copies `tools/uninstall.ps1` and `tools/build_tools.ps1` to a
+folder in Temp with a `plan.json`, starts the first in a console window and closes. A program can't
+delete the folder it runs from, so the script waits for the launcher, checks again that the folder
+is a release, removes the ticked build tools with administrator rights, then the variables, the
+outside files and the folder, for good (not to the Recycle Bin), and says what it couldn't remove.

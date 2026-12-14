@@ -2,6 +2,7 @@
 
 #include "ControlsTab.h"
 #include "SetupPage.h"
+#include "UninstallDialog.h"
 #include "UpdateChecker.h"
 
 #include <QApplication>
@@ -414,6 +415,15 @@ QWidget *MainWindow::buildGameTab()
     connect(m_addLanguages, &QPushButton::clicked, this, &MainWindow::addLanguages);
     connect(m_deleteLanguages, &QPushButton::clicked, this, &MainWindow::deleteLanguages);
 
+    m_uninstall = new QPushButton("Uninstall...");
+    m_uninstall->setToolTip("Removes Drakengard from this PC, after copying your saves to a folder you choose. "
+                            "Build tools installed on their own can be removed too.");
+    auto *uninstallRow = new QHBoxLayout;
+    uninstallRow->addWidget(m_uninstall);
+    uninstallRow->addStretch();
+    form->addRow("Uninstall", uninstallRow);
+    connect(m_uninstall, &QPushButton::clicked, this, &MainWindow::openUninstall);
+
     m_languageJob = new QProcess(this);
     m_languageJob->setProcessChannelMode(QProcess::MergedChannels);
     connect(m_languageJob, &QProcess::readyReadStandardOutput, this, &MainWindow::readLanguageOutput);
@@ -683,7 +693,34 @@ void MainWindow::updateControls()
     m_stop->setEnabled(running);
     m_addLanguages->setEnabled(!running && !adding);
     m_deleteLanguages->setEnabled(!running && !adding);
+    m_uninstall->setEnabled(!running && !adding);
     m_languageProgress->setVisible(adding);
+}
+
+// ---- Uninstalling --------------------------------------------------------------------------
+
+void MainWindow::openUninstall()
+{
+    if (const QString problem = UninstallDialog::notARelease(m_projectRoot); !problem.isEmpty())
+    {
+        QMessageBox::information(this, "Uninstall", problem);
+        return;
+    }
+    if (m_setup && m_setup->isRunning())
+    {
+        QMessageBox::information(this, "Uninstall", "Setup is running. Stop it first.");
+        return;
+    }
+    UninstallPaths paths;
+    paths.root = m_projectRoot;
+    paths.gameFolder = gameFolder();
+    const QString saves = m_ini.value("PS2X_MEMCARD_DIR");
+    // The game resolves a relative folder from its own folder, where it runs.
+    paths.saves = saves.isEmpty() ? QDir(paths.gameFolder).filePath("mc0") : QDir::cleanPath(QDir(paths.gameFolder).absoluteFilePath(saves));
+    paths.controls = controlsPath();
+    UninstallDialog dialog(paths, this);
+    if (dialog.exec() == QDialog::Accepted)
+        QApplication::quit(); // uninstall.ps1 waits for the launcher to close
 }
 
 // ---- Running the game -----------------------------------------------------------------------

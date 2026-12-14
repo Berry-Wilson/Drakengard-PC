@@ -66,6 +66,10 @@ launcher's icon is the game's crest.
 4. Press Play.
 
 Saves are in iso_extracted\\mc0. tools\\settings.json lists every option. If setup fails, setup.log in this folder has the details.
+
+To uninstall, use Uninstall... on the launcher's Game tab. It copies your saves, screenshots and
+settings to a folder you choose, then deletes this folder. Build tools you installed yourself
+(Visual Studio, Python, Git...) are listed too, unticked, in case you want them gone as well.
 """
 
 NOTICES = """Third-party software in this package

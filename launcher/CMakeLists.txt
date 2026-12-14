@@ -40,6 +40,8 @@ qt_add_executable(drakengard-launcher WIN32
     src/GamepadReader.h
     src/UpdateChecker.cpp
     src/UpdateChecker.h
+    src/UninstallDialog.cpp
+    src/UninstallDialog.h
     "${PS2X_RUNTIME_DIR}/src/lib/input_bindings.cpp"
     "${PS2X_RUNTIME_DIR}/include/runtime/input_bindings.h"
 )

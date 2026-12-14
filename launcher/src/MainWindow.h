@@ -69,6 +69,7 @@ private:
     void loadControls();
     void updateControls();
     void showSetup(bool canGoBack);
+    void openUninstall();
 
     void startGame();
     void stopGame();
@@ -103,6 +104,7 @@ private:
     QProgressBar *m_languageProgress = nullptr;
     QPushButton *m_addLanguages = nullptr;
     QPushButton *m_deleteLanguages = nullptr;
+    QPushButton *m_uninstall = nullptr;
     QProcess *m_languageJob = nullptr;
     QString m_languageError;
 
