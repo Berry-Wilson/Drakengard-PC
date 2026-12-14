@@ -35,7 +35,7 @@ BUILT = ["fra", "ger", "ita", "spa"]
 # The PAL game picks each from tables in SLES_523.22 (in brackets), in the order eng, fra, spa, ger, ita.
 HUD_PICTURES = {
     0: {"eng": 0, "fra": 0, "spa": 22, "ger": 18, "ita": 41},     # CHAIN, COMBO, CATENA (0x4FB114)
-    20: {"eng": 29, "fra": 27, "spa": 24, "ger": 20, "ita": 43},  # TARGET marker (0x4FABA8)
+    20: {"eng": 29, "fra": 27, "spa": 24, "ger": 20, "ita": 43},  # the boss marker (0x4FABA8)
     65: {"eng": 79, "fra": 79, "spa": 79, "ger": 21, "ita": 44},  # digits and the ordinal ending (0x4FB128)
 }
 # Other pictures with words in them: USA entry -> (PAL entry, {USA sub-file: PAL sub-file per language}).
@@ -59,11 +59,11 @@ PICTURES = {
 # are the same on both discs; only the pictures of the lines differ.
 MOVIES = [("MOVIE0UC.BIN", "MOVIE0EU.BIN"), ("MOVIE1UC.BIN", "MOVIE1EU.BIN")]
 SUBTITLES = {"fra": "2fre", "ger": "3ger", "ita": "4ita", "spa": "5spa"}
-# The chevron TARGET marker over bosses: the USA program draws it from a picture of its own (at
+# The chevron marker over bosses: the USA program draws it from a picture of its own (at
 # 0x42C0C0); the PAL game from its menu pack, one per language (table at 0x4FA9C0). It is added
 # to the USA menu pack as a new last picture, which src/drakengard_text.cpp uses instead.
 CHEVRON = {"eng": 30, "fra": 26, "spa": 23, "ger": 19, "ita": 42}
-# The popups over a fight ("59 exp", " 50 Kills "): the USA program formats them in English; the PAL
+# The popups over a fight (experience and kill counts): the USA program formats them in English; the PAL
 # one with a word for the language from a table at 0x3BDB60 in SLES_523.22 (kills words, then exp
 # words; eng, eng, fra, spa, ger, ita), through formats at 0x56F520, 0x56F528 and 0x55BCA0. These
 # are read from the player's PAL program and added to the USA menu pack after the chevron, as a
@@ -431,7 +431,7 @@ def plan(usa, pal, program, progress=lambda percent: None):
     # Menus and mission text (d2d.bin, inside entry 23): the PAL disc's langres_<lang>.bin. The HUD's
     # pictures with words in them come from the PAL d2d.bin (entry 1028), which holds every language's
     # copy; the PAL game picks one through tables (at 0x4FABA8, 0x4FB114 and 0x4FB128 in SLES_523.22).
-    # The chevron TARGET marker is added as a new last picture (see CHEVRON).
+    # The chevron marker is added as a new last picture (see CHEVRON).
     _, pal_d2d, _ = files_of(pal, 1028)
     chevron_slot = parse_fpk_header(files_of(usa, 23)[1][2])["count"]
     for k, lang in enumerate(LANGUAGES):
