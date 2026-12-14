@@ -29,6 +29,9 @@ public:
     bool isRunning() const;
     void cancel();
 
+    // The Python setup brought along (python/python.exe), else the one on PATH.
+    static QString pythonPath(const QString &projectRoot);
+
 signals:
     void setupFinished();
     void backRequested();
@@ -45,7 +48,7 @@ private:
     void handleLine(const QString &line);
     void onFinished(int exitCode, QProcess::ExitStatus status);
     void showError(const QString &message);
-    QString pythonPath() const;
+    QString pythonPath() const { return pythonPath(m_projectRoot); }
     QStringList scriptArguments(const QStringList &arguments) const;
     void runHelper(const QStringList &arguments, std::function<void(int, const QString &)> done);
 

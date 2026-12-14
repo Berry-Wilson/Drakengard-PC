@@ -131,9 +131,9 @@ SetupPage::SetupPage(const QString &projectRoot, QWidget *parent)
     connect(m_back, &QPushButton::clicked, this, &SetupPage::backRequested);
 }
 
-QString SetupPage::pythonPath() const
+QString SetupPage::pythonPath(const QString &projectRoot)
 {
-    const QString bundled = QDir(m_projectRoot).filePath("python/python.exe");
+    const QString bundled = QDir(projectRoot).filePath("python/python.exe");
     return QFileInfo::exists(bundled) ? bundled : QString("python");
 }
 

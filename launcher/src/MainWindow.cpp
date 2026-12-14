@@ -24,6 +24,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QStandardItemModel>
 #include <QTabWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -37,6 +38,7 @@ namespace
     const QStringList kRunnerRelative = {"game/ps2EntryRunner.exe",
                                          "external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
     const QString kElfRelative = "iso_extracted/SLUS_207.32";
+    const QString kLanguagesScript = "tools/languages.py";
     constexpr qsizetype kMaxPendingLog = 256 * 1024;
     constexpr int kStopGraceMs = 3000;
 
@@ -378,6 +380,37 @@ QWidget *MainWindow::buildGameTab()
     form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
                                         "Runs loading screens as fast as the PC allows (the mission load takes about a "
                                         "second instead of four). The music skips ahead by the time saved."));
+
+    // The other languages come from the player's own European disc; one that isn't made yet can't be chosen.
+    m_language = optionCombo("PS2X_LANGUAGE",
+                             {{"English (Default)", ""}, {"Français", "fra"}, {"Deutsch", "ger"}, {"Italiano", "ita"}, {"Español", "spa"}},
+                             "The language of the game's text: menus, mission text and dialogue. Voices and movies stay English.");
+    form->addRow("Language", m_language);
+    m_languageStatus = new QLabel;
+    m_languageStatus->setWordWrap(true);
+    m_addLanguages = new QPushButton;
+    m_addLanguages->setToolTip("Choose a disc image (.iso) of your own European Drakengard disc (SLES-52322). The launcher "
+                               "reads its French, German, Italian and Spanish text in a few minutes, using about 130 MB "
+                               "of disk space. The disc image isn't needed afterwards.");
+    auto *languageRow = new QVBoxLayout;
+    languageRow->addWidget(m_languageStatus);
+    languageRow->addWidget(m_addLanguages, 0, Qt::AlignLeft);
+    form->addRow("", languageRow);
+    m_loaders.push_back([this] { refreshLanguages(); });
+    connect(m_language, &QComboBox::currentIndexChanged, this, [this] { refreshLanguages(); });
+    connect(m_addLanguages, &QPushButton::clicked, this, &MainWindow::addLanguages);
+
+    m_languageJob = new QProcess(this);
+    m_languageJob->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_languageJob, &QProcess::readyReadStandardOutput, this, &MainWindow::readLanguageOutput);
+    connect(m_languageJob, &QProcess::finished, this, &MainWindow::onLanguagesFinished);
+    connect(m_languageJob, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error)
+            {
+                if (error != QProcess::FailedToStart)
+                    return;
+                m_languageStatus->setText("Couldn't add the languages: Python wasn't found (" + m_languageJob->errorString() + ").");
+                updateControls();
+            });
     return tab;
 }
 
@@ -444,6 +477,89 @@ void MainWindow::refreshWindowSizes()
         m_status->setText("Could not write " + QDir::toNativeSeparators(m_ini.path()));
 }
 
+// ---- Languages ------------------------------------------------------------------------------
+
+// A language can be chosen once tools/languages.py has made it beside the game.
+void MainWindow::refreshLanguages()
+{
+    const QString folder = gameFolder();
+    auto *model = qobject_cast<QStandardItemModel *>(m_language->model());
+    QStringList missing;
+    for (int i = 0; i < m_language->count(); ++i)
+    {
+        const QString code = m_language->itemData(i).toString();
+        if (code.isEmpty() || m_language->itemText(i).endsWith("(set in ps2x.ini)"))
+            continue;
+        const bool made = !folder.isEmpty() && QFileInfo::exists(QDir(folder).filePath("languages/" + code + "/IMAGE.BIN.ovl"));
+        model->item(i)->setEnabled(made);
+        if (!made)
+            missing << code;
+    }
+
+    const bool canAdd = QFileInfo::exists(QDir(m_projectRoot).filePath(kLanguagesScript));
+    m_addLanguages->setVisible(canAdd);
+    m_addLanguages->setText(missing.isEmpty() ? "Add Again from Your European Disc..." : "Add Languages from Your European Disc...");
+    if (m_languageJob->state() != QProcess::NotRunning)
+        return;
+
+    const QString chosen = m_language->currentData().toString();
+    if (missing.contains(chosen))
+        m_languageStatus->setText(m_language->currentText() + " hasn't been added, so the game shows English text.");
+    else if (missing.isEmpty())
+        m_languageStatus->setText("French, German, Italian and Spanish are added.");
+    else if (canAdd)
+        m_languageStatus->setText("For French, German, Italian or Spanish text, add them from your own European disc (SLES-52322).");
+    else
+        m_languageStatus->setText("French, German, Italian and Spanish text need your European disc and setup's tools folder.");
+}
+
+void MainWindow::addLanguages()
+{
+    const QString iso = QFileDialog::getOpenFileName(this, "Choose your European Drakengard disc image (SLES-52322)", QString(),
+                                                     "Disc images (*.iso);;All files (*)");
+    if (iso.isEmpty())
+        return;
+    m_languageError.clear();
+    m_languageStatus->setText("Adding languages...");
+    launcherLog("Adding languages from " + QDir::toNativeSeparators(iso));
+    m_languageJob->setWorkingDirectory(m_projectRoot);
+    m_languageJob->start(SetupPage::pythonPath(m_projectRoot),
+                         {"-u", QDir(m_projectRoot).filePath(kLanguagesScript), "--pal", QDir::toNativeSeparators(iso),
+                          "--game", QDir::toNativeSeparators(gameFolder())});
+    updateControls();
+}
+
+void MainWindow::readLanguageOutput()
+{
+    while (m_languageJob->canReadLine())
+    {
+        const QString line = QString::fromUtf8(m_languageJob->readLine()).trimmed();
+        if (line.startsWith("@progress "))
+            m_languageStatus->setText(QString("Adding languages... %1%").arg(line.mid(10).toInt()));
+        else if (line.startsWith("@error "))
+            m_languageError = line.mid(7);
+        else if (!line.isEmpty())
+            launcherLog(line);
+    }
+}
+
+void MainWindow::onLanguagesFinished(int exitCode, QProcess::ExitStatus status)
+{
+    readLanguageOutput();
+    refreshLanguages();
+    if (status == QProcess::NormalExit && exitCode == 0)
+    {
+        launcherLog("Languages added.");
+    }
+    else
+    {
+        const QString reason = m_languageError.isEmpty() ? QString("it stopped unexpectedly (code %1).").arg(exitCode) : m_languageError;
+        m_languageStatus->setText("Couldn't add the languages: " + reason);
+        launcherLog("Couldn't add the languages: " + reason);
+    }
+    updateControls();
+}
+
 // ---- Game folder ----------------------------------------------------------------------------
 
 QString MainWindow::gameFolder() const
@@ -498,8 +614,11 @@ void MainWindow::loadControls()
 void MainWindow::updateControls()
 {
     const bool running = m_process->state() != QProcess::NotRunning;
-    m_play->setEnabled(!running);
+    // The game holds its language file open, and a language still being written can't be played.
+    const bool adding = m_languageJob->state() != QProcess::NotRunning;
+    m_play->setEnabled(!running && !adding);
     m_stop->setEnabled(running);
+    m_addLanguages->setEnabled(!running && !adding);
 }
 
 // ---- Running the game -----------------------------------------------------------------------
@@ -670,6 +789,17 @@ void MainWindow::closeEvent(QCloseEvent *event)
             return;
         }
         m_setup->cancel();
+    }
+    if (m_languageJob->state() != QProcess::NotRunning)
+    {
+        const auto answer = QMessageBox::question(this, "Adding languages", "Stop adding languages and close the launcher? You can add them later.");
+        if (answer != QMessageBox::Yes)
+        {
+            event->ignore();
+            return;
+        }
+        m_languageJob->kill();
+        m_languageJob->waitForFinished(kStopGraceMs);
     }
     if (m_process->state() != QProcess::NotRunning)
     {

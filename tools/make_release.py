@@ -42,7 +42,7 @@ PROJECT_FILES = ("LICENSE", "tools/settings.json")
 # Tools for working on the project, which setup doesn't run.
 DEVELOPER_ONLY = ("tools/testing/", "tools/make_release.py", "tools/make_launcher_icon.py", "tools/check_settings.py",
                   "tools/build_launcher.py",
-                  "tools/elf_analyzer.py", "tools/fpk_unpacker.py")
+                  "tools/elf_analyzer.py")
 # FetchContent names, taken from setup's build (out/build-game/_deps); setup_game.py passes deps/<name> as FETCHCONTENT_SOURCE_DIR_<NAME>.
 DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "sdl3", "toml11", "zstd"]
 # Test data and samples nothing builds, some of it foreign ELFs.

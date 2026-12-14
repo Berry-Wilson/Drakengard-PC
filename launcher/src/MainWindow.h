@@ -56,6 +56,10 @@ private:
     void store(const QString &name, const QString &value);
 
     void refreshWindowSizes();
+    void refreshLanguages();
+    void addLanguages();
+    void readLanguageOutput();
+    void onLanguagesFinished(int exitCode, QProcess::ExitStatus status);
     void openGameFolder();
     void loadOptions();
     QString gameFolder() const;
@@ -90,6 +94,13 @@ private:
 
     QComboBox *m_aspect = nullptr;
     QComboBox *m_windowSize = nullptr;
+
+    // Languages from the player's European disc (tools/languages.py).
+    QComboBox *m_language = nullptr;
+    QLabel *m_languageStatus = nullptr;
+    QPushButton *m_addLanguages = nullptr;
+    QProcess *m_languageJob = nullptr;
+    QString m_languageError;
 
     ControlsTab *m_controls = nullptr;
     QLineEdit *m_consoleLogPath = nullptr;

@@ -11,6 +11,7 @@ void applyDrakengardDrawDistance(PS2Runtime &runtime); // drakengard_draw_distan
 void applyDrakengardProgressive(PS2Runtime &runtime); // drakengard_progressive.cpp
 void applyDrakengardScreenTint(PS2Runtime &runtime); // drakengard_screen_tint.cpp
 void applyDrakengardFastLoading(PS2Runtime &runtime); // drakengard_fast_loading.cpp
+void applyDrakengardText(PS2Runtime &runtime); // drakengard_text.cpp
 
 namespace
 {
@@ -87,6 +88,7 @@ namespace
         applyDrakengardProgressive(runtime);
         applyDrakengardScreenTint(runtime);
         applyDrakengardFastLoading(runtime);
+        applyDrakengardText(runtime);
     }
 }
 
