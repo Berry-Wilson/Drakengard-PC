@@ -111,7 +111,7 @@ folder, and the `mc0` memory card is found next to it. If either is missing, set
 | Picture | PCSX2's blending, texture filtering, trilinear, dithering and upscaling fixes |
 | Sound | Volume and controller vibration |
 | Saves | How often the memory card is backed up to `mc0-backups`, and how many backups are kept |
-| Game | Fast loading; language, and adding French, German, Italian and Spanish from the player's European disc |
+| Game | Fast loading; language, and adding French, German, Italian and Spanish from the player's European disc, and deleting them again |
 | Log | Game output and the console log file's path |
 
 The game is drawn by PCSX2's GS. F5 steps the internal resolution from 1x to 8x while playing and

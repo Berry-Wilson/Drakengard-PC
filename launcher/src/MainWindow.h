@@ -19,6 +19,7 @@ class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QProgressBar;
 class QPushButton;
 class QStackedWidget;
 class QTabWidget;
@@ -58,6 +59,7 @@ private:
     void refreshWindowSizes();
     void refreshLanguages();
     void addLanguages();
+    void deleteLanguages();
     void readLanguageOutput();
     void onLanguagesFinished(int exitCode, QProcess::ExitStatus status);
     void openGameFolder();
@@ -98,7 +100,9 @@ private:
     // Languages from the player's European disc (tools/languages.py).
     QComboBox *m_language = nullptr;
     QLabel *m_languageStatus = nullptr;
+    QProgressBar *m_languageProgress = nullptr;
     QPushButton *m_addLanguages = nullptr;
+    QPushButton *m_deleteLanguages = nullptr;
     QProcess *m_languageJob = nullptr;
     QString m_languageError;
 

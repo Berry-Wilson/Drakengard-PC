@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -392,13 +393,26 @@ QWidget *MainWindow::buildGameTab()
     m_addLanguages->setToolTip("Choose a disc image (.iso) of your own European Drakengard disc (SLES-52322). The launcher "
                                "reads its French, German, Italian and Spanish text in a few minutes, using about 130 MB "
                                "of disk space. The disc image isn't needed afterwards.");
+    m_deleteLanguages = new QPushButton("Delete PAL Languages");
+    m_deleteLanguages->setToolTip("Deletes the French, German, Italian and Spanish files made from your European disc "
+                                  "and frees their disk space. The game goes back to English text. They can be added "
+                                  "again from the disc image.");
+    auto *languageButtons = new QHBoxLayout;
+    languageButtons->addWidget(m_addLanguages);
+    languageButtons->addWidget(m_deleteLanguages);
+    languageButtons->addStretch();
     auto *languageRow = new QVBoxLayout;
     languageRow->addWidget(m_languageStatus);
-    languageRow->addWidget(m_addLanguages, 0, Qt::AlignLeft);
+    m_languageProgress = new QProgressBar;
+    m_languageProgress->setRange(0, 100);
+    m_languageProgress->hide();
+    languageRow->addWidget(m_languageProgress);
+    languageRow->addLayout(languageButtons);
     form->addRow("", languageRow);
     m_loaders.push_back([this] { refreshLanguages(); });
     connect(m_language, &QComboBox::currentIndexChanged, this, [this] { refreshLanguages(); });
     connect(m_addLanguages, &QPushButton::clicked, this, &MainWindow::addLanguages);
+    connect(m_deleteLanguages, &QPushButton::clicked, this, &MainWindow::deleteLanguages);
 
     m_languageJob = new QProcess(this);
     m_languageJob->setProcessChannelMode(QProcess::MergedChannels);
@@ -485,6 +499,7 @@ void MainWindow::refreshLanguages()
     const QString folder = gameFolder();
     auto *model = qobject_cast<QStandardItemModel *>(m_language->model());
     QStringList missing;
+    bool anyFiles = false;
     for (int i = 0; i < m_language->count(); ++i)
     {
         const QString code = m_language->itemData(i).toString();
@@ -494,11 +509,14 @@ void MainWindow::refreshLanguages()
         model->item(i)->setEnabled(made);
         if (!made)
             missing << code;
+        // A folder left by an unfinished add still takes space, so it can be deleted too.
+        anyFiles = anyFiles || (!folder.isEmpty() && QFileInfo::exists(QDir(folder).filePath("languages/" + code)));
     }
 
     const bool canAdd = QFileInfo::exists(QDir(m_projectRoot).filePath(kLanguagesScript));
     m_addLanguages->setVisible(canAdd);
-    m_addLanguages->setText(missing.isEmpty() ? "Add Again from Your European Disc..." : "Add Languages from Your European Disc...");
+    m_deleteLanguages->setVisible(anyFiles);
+    m_addLanguages->setText("Add Languages from SLES-523.22");
     if (m_languageJob->state() != QProcess::NotRunning)
         return;
 
@@ -521,6 +539,7 @@ void MainWindow::addLanguages()
         return;
     m_languageError.clear();
     m_languageStatus->setText("Adding languages...");
+    m_languageProgress->setValue(0);
     launcherLog("Adding languages from " + QDir::toNativeSeparators(iso));
     m_languageJob->setWorkingDirectory(m_projectRoot);
     m_languageJob->start(SetupPage::pythonPath(m_projectRoot),
@@ -529,13 +548,57 @@ void MainWindow::addLanguages()
     updateControls();
 }
 
+// Deletes only the four language folders languages.py makes; anything else in languages/ is left alone.
+void MainWindow::deleteLanguages()
+{
+    const QString folder = gameFolder();
+    if (folder.isEmpty())
+        return;
+    QMessageBox confirm(QMessageBox::Warning, "Delete PAL Languages",
+                        "Delete the French, German, Italian and Spanish files? The game goes back to English text. "
+                        "To get them back, add them again from your European disc image.",
+                        QMessageBox::NoButton, this);
+    QPushButton *remove = confirm.addButton("Delete", QMessageBox::DestructiveRole);
+    confirm.addButton(QMessageBox::Cancel);
+    confirm.setDefaultButton(QMessageBox::Cancel);
+    confirm.exec();
+    if (confirm.clickedButton() != remove)
+        return;
+
+    const QDir languages(QDir(folder).filePath("languages"));
+    QStringList failed;
+    for (const QString &code : {"fra", "ger", "ita", "spa"})
+    {
+        QDir dir(languages.filePath(code));
+        if (dir.exists() && !dir.removeRecursively())
+            failed << code;
+    }
+    languages.rmdir(".");    // only if nothing else is in it
+
+    // The chosen language may be gone; English is what the game would show anyway.
+    if (!m_language->currentData().toString().isEmpty() && !QFileInfo::exists(
+            languages.filePath(m_language->currentData().toString() + "/IMAGE.BIN.ovl")))
+        m_language->setCurrentIndex(0);
+    refreshLanguages();
+    if (failed.isEmpty())
+    {
+        m_languageStatus->setText("The PAL languages are deleted. The game shows English text.");
+        launcherLog("Deleted the PAL languages.");
+    }
+    else
+    {
+        m_languageStatus->setText("Couldn't delete every language file (" + failed.join(", ") + "). Is the game still open?");
+        launcherLog("Couldn't delete the language files for " + failed.join(", ") + ".");
+    }
+}
+
 void MainWindow::readLanguageOutput()
 {
     while (m_languageJob->canReadLine())
     {
         const QString line = QString::fromUtf8(m_languageJob->readLine()).trimmed();
         if (line.startsWith("@progress "))
-            m_languageStatus->setText(QString("Adding languages... %1%").arg(line.mid(10).toInt()));
+            m_languageProgress->setValue(line.mid(10).toInt());
         else if (line.startsWith("@error "))
             m_languageError = line.mid(7);
         else if (!line.isEmpty())
@@ -619,6 +682,8 @@ void MainWindow::updateControls()
     m_play->setEnabled(!running && !adding);
     m_stop->setEnabled(running);
     m_addLanguages->setEnabled(!running && !adding);
+    m_deleteLanguages->setEnabled(!running && !adding);
+    m_languageProgress->setVisible(adding);
 }
 
 // ---- Running the game -----------------------------------------------------------------------
