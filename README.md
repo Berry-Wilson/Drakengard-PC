@@ -1,5 +1,7 @@
 # Drakengard-PC
 
+[![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/cJaq36Skf3)
+
 A work-in-progress native PC port of **Drakengard** (PS2, USA, SLUS-20732), built by
 statically recompiling the original game executable with
 [PS2Recomp](https://github.com/ran-j/PS2Recomp).
