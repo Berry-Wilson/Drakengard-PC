@@ -5,7 +5,7 @@ needs. The only thing from the game in it is the crest used as the launcher's ic
 The fork in external/PS2Recomp is taken at its HEAD commit. The zip is refused if any file derived from
 the game is found in it.
 
-Usage: python tools/make_release.py [--allow-dirty] [--name DrakengardPC-x.y] [--no-zip]
+Usage: python tools/make_release.py --version v1.6.0 [--allow-dirty] [--name DrakengardPC-x.y] [--no-zip]
 Build the launcher with llvm-mingw first (see launcher/README.md), and the renderer into the runner's pcsx2-gs folder
 (see external/PS2Recomp/ps2xRuntime/pcsx2-gs/README.md).
 """
@@ -306,8 +306,12 @@ def main():
     parser.add_argument("--no-zip", action="store_true", help="stop after the folder, for testing")
     parser.add_argument("--version", help="the release's version, such as v1.1.0, the tag it will be published "
                                           "under; written to VERSION.txt, which the launcher compares with "
-                                          "GitHub's latest release to offer updates")
+                                          "GitHub's latest release to offer updates, and shown in its corner. "
+                                          "Needed for a zip; only a --no-zip test folder may leave it out")
     args = parser.parse_args()
+    if not args.version and not args.no_zip:
+        sys.exit("Give the release's version, such as --version v1.6.0. The launcher shows it and compares it "
+                 "with GitHub's latest release.")
     if args.version and not re.fullmatch(r"v?\d+(\.\d+)*", args.version):
         sys.exit(f"--version {args.version}: use dotted numbers, such as v1.1.0")
 
@@ -338,7 +342,7 @@ def main():
     if args.version:
         (stage / "VERSION.txt").write_text(args.version + "\n", encoding="utf-8")
     else:
-        print("No --version: the package has no VERSION.txt, so its launcher won't check for updates.")
+        print("No --version: the test folder has no VERSION.txt, so its launcher says Development build.")
 
     stage_fork(stage / "external" / "PS2Recomp")
     for dep in DEPENDENCIES:

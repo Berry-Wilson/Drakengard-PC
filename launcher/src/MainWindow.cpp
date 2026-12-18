@@ -128,6 +128,12 @@ MainWindow::MainWindow()
     buttons->addWidget(m_play);
     buttons->addWidget(m_stop);
     buttons->addWidget(m_status, 1);
+    // The release's version, from the VERSION.txt the release packer writes; a git clone has none.
+    const QString version = UpdateChecker::installedVersion(m_projectRoot);
+    auto *versionLabel = new QLabel(version.isEmpty() ? QString("Development build") : version);
+    versionLabel->setEnabled(false);   // greyed, like other secondary text
+    versionLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    buttons->addWidget(versionLabel, 0, Qt::AlignRight | Qt::AlignVCenter);
 
     // Shown when a newer release is out.
     m_updateBar = new QWidget;

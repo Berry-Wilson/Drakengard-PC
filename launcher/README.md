@@ -33,8 +33,13 @@ game is made on the player's PC.
 ## Making the player's zip
 
 ```bash
-python tools/make_release.py
+python tools/make_release.py --version v1.6.0
 ```
+
+`--version` is required and must be new for every zip: it is written to `VERSION.txt`, which the
+launcher shows in the bottom-right corner beside Play and Stop, and compares with GitHub's latest
+release to offer updates. Use the tag the release will be published under. A git clone has no
+`VERSION.txt`, so its launcher says "Development build".
 
 This writes `out/dist/DrakengardPC-windows.zip`. It holds the launcher, Python's embeddable
 package, the sources setup builds and their dependencies, so the player needs neither git nor
