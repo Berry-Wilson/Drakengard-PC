@@ -16,6 +16,8 @@
 #include <QFontDatabase>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -28,6 +30,7 @@
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTabWidget>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -41,6 +44,24 @@ namespace
                                          "external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
     const QString kElfRelative = "iso_extracted/SLUS_207.32";
     const QString kLanguagesScript = "tools/languages.py";
+    // BUILDER_VERSION in tools/languages.py: language files made by an older languages.py are made
+    // again. languages.py writes it, with the disc it read, to languages/built.json.
+    constexpr int kLanguagesVersion = 2;
+
+    struct BuiltLanguages
+    {
+        int version = 1; // files from before built.json
+        QString disc;
+    };
+
+    BuiltLanguages builtLanguages(const QString &gameFolder)
+    {
+        QFile file(QDir(gameFolder).filePath("languages/built.json"));
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+        const QJsonObject built = QJsonDocument::fromJson(file.readAll()).object();
+        return {built.value("version").toInt(1), built.value("disc").toString()};
+    }
     constexpr qsizetype kMaxPendingLog = 256 * 1024;
     constexpr int kStopGraceMs = 3000;
 
@@ -510,6 +531,7 @@ void MainWindow::refreshLanguages()
     auto *model = qobject_cast<QStandardItemModel *>(m_language->model());
     QStringList missing;
     bool anyFiles = false;
+    bool anyMade = false;
     for (int i = 0; i < m_language->count(); ++i)
     {
         const QString code = m_language->itemData(i).toString();
@@ -517,6 +539,7 @@ void MainWindow::refreshLanguages()
             continue;
         const bool made = !folder.isEmpty() && QFileInfo::exists(QDir(folder).filePath("languages/" + code + "/IMAGE.BIN.ovl"));
         model->item(i)->setEnabled(made);
+        anyMade = anyMade || made;
         if (!made)
             missing << code;
         // A folder left by an unfinished add still takes space, so it can be deleted too.
@@ -526,12 +549,23 @@ void MainWindow::refreshLanguages()
     const bool canAdd = QFileInfo::exists(QDir(m_projectRoot).filePath(kLanguagesScript));
     m_addLanguages->setVisible(canAdd);
     m_deleteLanguages->setVisible(anyFiles);
-    m_addLanguages->setText("Add Languages from SLES-523.22");
+    const bool outdated = anyMade && builtLanguages(folder).version < kLanguagesVersion;
+    m_addLanguages->setText(outdated ? "Update Languages from SLES-523.22" : "Add Languages from SLES-523.22");
     if (m_languageJob->state() != QProcess::NotRunning)
         return;
 
     const QString chosen = m_language->currentData().toString();
-    if (missing.contains(chosen))
+    if (outdated)
+    {
+        m_languageStatus->setText("The language files were made by an older version and need to be made again: in "
+                                  "German, Italian and Spanish, Caim isn't drawn.");
+        if (canAdd && !m_askedLanguageUpdate)
+        {
+            m_askedLanguageUpdate = true;
+            QTimer::singleShot(0, this, &MainWindow::updateOldLanguages);
+        }
+    }
+    else if (missing.contains(chosen))
         m_languageStatus->setText(m_language->currentText() + " hasn't been added, so the game shows English text.");
     else if (missing.isEmpty())
         m_languageStatus->setText("French, German, Italian and Spanish are added.");
@@ -545,8 +579,38 @@ void MainWindow::addLanguages()
 {
     const QString iso = QFileDialog::getOpenFileName(this, "Choose your European Drakengard disc image (SLES-52322)", QString(),
                                                      "Disc images (*.iso);;All files (*)");
-    if (iso.isEmpty())
+    if (!iso.isEmpty())
+        buildLanguages(iso);
+}
+
+// Language files made by an older languages.py are made again from the disc they came from, or,
+// when that isn't known or is gone, from a disc image the player chooses.
+void MainWindow::updateOldLanguages()
+{
+    if (m_languageJob->state() != QProcess::NotRunning || m_process->state() != QProcess::NotRunning)
         return;
+    const BuiltLanguages built = builtLanguages(gameFolder());
+    if (!built.disc.isEmpty() && QFileInfo(built.disc).isFile())
+    {
+        launcherLog("The language files are from an older version; making them again.");
+        buildLanguages(built.disc);
+        return;
+    }
+    QMessageBox ask(QMessageBox::Information, "Update Languages",
+                    "The French, German, Italian and Spanish files were made by an older version and need to be made "
+                    "again: in German, Italian and Spanish, Caim isn't drawn.\n\nChoose the disc image of your European "
+                    "disc (SLES-52322) to update them. It takes a few minutes.",
+                    QMessageBox::NoButton, this);
+    QPushButton *choose = ask.addButton("Choose Disc Image...", QMessageBox::AcceptRole);
+    ask.addButton("Not Now", QMessageBox::RejectRole);
+    ask.setDefaultButton(choose);
+    ask.exec();
+    if (ask.clickedButton() == choose)
+        addLanguages();
+}
+
+void MainWindow::buildLanguages(const QString &iso)
+{
     m_languageError.clear();
     m_languageStatus->setText("Adding languages...");
     m_languageProgress->setValue(0);
@@ -583,6 +647,8 @@ void MainWindow::deleteLanguages()
         if (dir.exists() && !dir.removeRecursively())
             failed << code;
     }
+    if (failed.isEmpty())
+        QFile::remove(languages.filePath("built.json"));
     languages.rmdir(".");    // only if nothing else is in it
 
     // The chosen language may be gone; English is what the game would show anyway.

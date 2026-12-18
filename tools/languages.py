@@ -16,6 +16,7 @@ Usage:
                             [--game iso_extracted] the USA game files (overlays go in its languages/)
 """
 import argparse
+import json
 import os
 import struct
 import sys
@@ -76,6 +77,11 @@ WORDS_MAGIC = b"PS2XWRDS"
 # How an fpk entry stores the kind of a file it holds, for the files added to the menu pack.
 ADDED_KINDS = {b"wZIM": 0x7A696D, WORDS_MAGIC[:4]: 0x747874}  # "zim", "txt"
 OVERLAY_MAGIC = b"PS2XOVL1"
+# Written to languages/built.json with the disc the overlays came from. Raise it when overlays made by
+# an older languages.py are wrong, and the launcher makes them again (launcher/src/MainWindow.cpp,
+# kLanguagesVersion). 2: the table holds each rebuilt entry's unpacked size (before, German, Italian
+# and Spanish overran the buffer the game loads its menu pack into, and Caim wasn't drawn).
+BUILDER_VERSION = 2
 V3A_CHUNK = 0x40000
 
 
@@ -182,20 +188,88 @@ def replace_in_fpk(buf, replacements):
     return bytes(out), changed
 
 
-def lzo_literal(data):
-    """An LZO1X stream that is one run of literals, which every LZO1X decoder reads."""
+def lzo_length(out, value, bits, base):
+    """Appends an LZO1X instruction's length: `value` in a field of `bits` bits, or, past what the field
+    holds, a zero field followed by zero bytes (255 each) and the rest. `base` is the instruction's
+    other bits."""
+    if value <= (1 << bits) - 1:
+        out.append(base | value)
+        return
+    out.append(base)
+    value -= (1 << bits) - 1
+    while value > 255:
+        out.append(0)
+        value -= 255
+    out.append(value)
+
+
+def lzo_compress(data):
+    """A compressed LZO1X stream of `data` (greedy matching; any LZO1X decoder reads it). Used where
+    the game unpacks an entry in place: that needs the packed data well under the unpacked size."""
     n = len(data)
-    if n <= 238:
-        head = bytes([n + 17])
-    else:
-        left = n - 18
-        head = bytearray([0])
-        while left > 255:
-            head.append(0)
-            left -= 255
-        head.append(left)
-        head = bytes(head)
-    return head + data + b"\x11\x00\x00"
+    out = bytearray()
+    last = {}       # 3-byte sequence -> where it last started
+    pos = start = 0  # start: the first literal not written yet
+    matched = False  # whether the last instruction was a match (so 1-3 literals can ride in it)
+    max_len = 264
+
+    def literals(end):
+        """Writes data[start:end] before the next match or the end."""
+        count = end - start
+        if count == 0:
+            return
+        if not matched and not out:
+            if count <= 238:
+                out.append(count + 17)
+            else:
+                lzo_length(out, count - 3, 4, 0)
+        elif matched and count <= 3:
+            out[match_state] |= count
+        else:
+            lzo_length(out, count - 3, 4, 0)
+        out.extend(data[start:end])
+
+    match_state = 0
+    while pos + 3 <= n:
+        key = data[pos:pos + 3]
+        candidate = last.get(key)
+        last[key] = pos
+        length = 0
+        if candidate is not None and 0 < pos - candidate <= 0xBFFF:
+            limit = min(max_len, n - pos)
+            length = 3
+            while length < limit and data[candidate + length] == data[pos + length]:
+                length += 1
+        dist = pos - candidate if length else 0
+        if length < 3 or (dist > 0x4000 and length < 4):
+            pos += 1
+            continue
+        literals(pos)
+        if dist <= 0x800 and length <= 8:
+            d = dist - 1
+            out.append(((length - 1) << 5) | ((d & 7) << 2))
+            match_state = len(out) - 1
+            out.append(d >> 3)
+        elif dist <= 0x4000:
+            d = dist - 1
+            lzo_length(out, length - 2, 5, 32)
+            match_state = len(out)
+            out.append((d & 63) << 2)
+            out.append(d >> 6)
+        else:
+            d = dist - 0x4000
+            lzo_length(out, length - 2, 3, 16 | ((d & 0x4000) >> 11))
+            match_state = len(out)
+            out.append((d & 63) << 2)
+            out.append((d >> 6) & 0xFF)
+        matched = True
+        for p in range(pos + 1, min(pos + length, n - 2)):
+            last[data[p:p + 3]] = p
+        pos += length
+        start = pos
+    literals(n)
+    out.extend(b"\x11\x00\x00")
+    return bytes(out)
 
 
 def v3a_chunks(raw):
@@ -224,7 +298,9 @@ def recompress(raw, plain, changed):
             pieces.append(("base", old[i][0], old[i][1]))
             body += old[i][1]
         else:
-            packed = lzo_literal(plain[lo:hi])
+            # Compressed, not stored: the game unpacks an entry in place, from packed data moved to
+            # the end of a buffer of the unpacked size plus 2 KB. Stored data is bigger than that.
+            packed = lzo_compress(plain[lo:hi])
             chunk = (b"lz0l" if last else b"lz0c") + struct.pack("<2I", len(packed), hi - lo) + packed
             pieces.append(("data", chunk))
             body += len(chunk)
@@ -285,6 +361,16 @@ def write_overlay(path, usa, entries):
             pos += length
         size = pos - start
         struct.pack_into("<2I", table, usa.info["table_off"] + index * 16 + 4, start - usa.info["data_base"], size)
+        # For a compressed entry the table's last word is its unpacked size (for the others, its
+        # kind or 0). The game sizes the buffer it loads the entry into from it, so it must be the
+        # new entry's.
+        if pieces[0][0] == "data":
+            head = pieces[0][1][:12]
+        else:
+            usa.file.seek(usa.start + usa.entry_pos(index)[0] + pieces[0][1])
+            head = usa.file.read(12)
+        if head[:4] == b"\x00V3a":
+            struct.pack_into("<I", table, usa.info["table_off"] + index * 16 + 12, struct.unpack_from("<I", head, 8)[0])
         end = pos
     words = list(struct.unpack_from("<16I", table, 0))
     words[11] = end - usa.info["data_base"]
@@ -510,6 +596,8 @@ def main():
                 subtitles += len(packs)
             print(f"{lang}: {len(entries)} entries, {size / 1e6:.1f} MB, {subtitles} subtitle packs", flush=True)
             print(f"@progress {40 + 60 * done // len(BUILT)}", flush=True)
+        built = {"version": BUILDER_VERSION, "disc": str(Path(args.pal).resolve())}
+        (game / "languages" / "built.json").write_text(json.dumps(built, indent=2) + "\n", encoding="utf-8")
     except SetupError as error:
         print(f"@error {error}", flush=True)
         sys.exit(1)

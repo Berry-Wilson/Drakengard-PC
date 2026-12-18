@@ -59,6 +59,8 @@ private:
     void refreshWindowSizes();
     void refreshLanguages();
     void addLanguages();
+    void buildLanguages(const QString &iso);
+    void updateOldLanguages();
     void deleteLanguages();
     void readLanguageOutput();
     void onLanguagesFinished(int exitCode, QProcess::ExitStatus status);
@@ -107,6 +109,7 @@ private:
     QPushButton *m_uninstall = nullptr;
     QProcess *m_languageJob = nullptr;
     QString m_languageError;
+    bool m_askedLanguageUpdate = false; // asked once per launcher run
 
     ControlsTab *m_controls = nullptr;
     QLineEdit *m_consoleLogPath = nullptr;
