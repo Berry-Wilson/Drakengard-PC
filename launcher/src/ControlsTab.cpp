@@ -191,7 +191,7 @@ namespace
     Bindings defaultLayout(bool controller)
     {
         Bindings b = Bindings::defaults();
-        for (int action = 0; action < kActionCount; ++action)
+        for (int action = 0; action < kPadActionCount; ++action) // speed-up keeps its key and controller input
         {
             if (controller)
                 b.keyboard[action] = {};
@@ -253,6 +253,7 @@ namespace
         case Action::Select: return QColor(0x2dd4bf);
         case Action::L3:
         case Action::R3: return QColor(0xa3e635); // lime, apart from every other group
+        case Action::SpeedUp: return QColor(0x94a3b8); // grey: not a PS2 button
         default: return QColor(0xf7fc4c); // stick directions: yellow
         }
     }
@@ -294,8 +295,9 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
         {Action::Circle, "Circle", {Right, 274, W, H}, {393, 116}},
         {Action::Cross, "Cross", {Right, 336, W, H}, {360, 149}},
         {Action::R3, "R3 (Press Right Stick)", {Right, 404, W, H}, {318, 205}},
-        {Action::Select, "Select", {300, 10, W, H}, {196, 119}},
-        {Action::Start, "Start", {504, 10, W, H}, {263, 120}},
+        {Action::Select, "Select", {210, 10, W, H}, {196, 119}},
+        {Action::Start, "Start", {402, 10, W, H}, {263, 120}},
+        {Action::SpeedUp, "Speed Up (Hold)", {594, 10, W, H}, noLine},
         {Action::LeftStickUp, "Up", {LeftStickX + 8, StickTop, SW, H}, noLine},
         {Action::LeftStickDown, "Down", {LeftStickX + 8 + SW + 6, StickTop, SW, H}, noLine},
         {Action::LeftStickLeft, "Left", {LeftStickX + 8, StickTop + H + 6, SW, H}, noLine},
@@ -321,8 +323,9 @@ ControlsTab::ControlsTab(const QString &filePath, QWidget *parent)
         auto *box = new BindingBox(place.title);
         // Stick boxes are titled by direction inside their group; messages name the stick too.
         const bool leftStick = place.action >= Action::LeftStickUp && place.action <= Action::LeftStickRight;
-        const bool rightStick = place.action >= Action::RightStickUp;
-        m_names[action] = (leftStick ? "Left Stick " : rightStick ? "Right Stick " : "") + QString(place.title);
+        const bool rightStick = place.action >= Action::RightStickUp && place.action <= Action::RightStickRight;
+        m_names[action] = place.action == Action::SpeedUp ? QString("Speed Up")
+                          : (leftStick ? "Left Stick " : rightStick ? "Right Stick " : "") + QString(place.title);
         m_boxes[action] = box;
         m_diagram->addBox(box, place.rect, place.anchor, lineColor(place.action));
         connect(box, &BindingBox::clicked, this, [this, action] {
@@ -492,13 +495,18 @@ void ControlsTab::startCapture(int action)
     refreshGamepadLabel();
     m_baseline = m_pads.read();
     m_capturing = action;
+    m_comboFirst.reset();
     m_boxes[action]->setWaiting(true);
     qApp->installEventFilter(this);
     m_captureClock.start();
     m_pollTimer.start();
     const QString name = m_names[action];
-    setStatus(m_pads.names().empty() ? "Press the key for " + name + ". No controller is connected. Escape cancels."
-                                     : "Press a key or a controller input for " + name + ". Escape cancels.");
+    if (action == static_cast<int>(Action::SpeedUp) && !m_pads.names().empty())
+        setStatus("Press a key or a controller input for Speed Up. For two controller inputs together, such as both "
+                  "triggers, hold the first and press the second. Escape cancels.");
+    else
+        setStatus(m_pads.names().empty() ? "Press the key for " + name + ". No controller is connected. Escape cancels."
+                                         : "Press a key or a controller input for " + name + ". Escape cancels.");
 }
 
 void ControlsTab::stopCapture()
@@ -509,6 +517,7 @@ void ControlsTab::stopCapture()
     m_pollTimer.stop();
     m_boxes[m_capturing]->setWaiting(false);
     m_capturing = -1;
+    m_comboFirst.reset();
     refresh();
 }
 
@@ -520,8 +529,13 @@ void ControlsTab::finishCapture(const Binding &binding, bool keyboard)
     makeSingle();
     QStringList notes;
 
-    m_bindings.keyboard[action] = {};
-    m_bindings.controller[action] = {};
+    if (action == static_cast<int>(Action::SpeedUp))
+        (keyboard ? m_bindings.keyboard[action] : m_bindings.controller[action]) = {}; // it keeps the other kind
+    else
+    {
+        m_bindings.keyboard[action] = {};
+        m_bindings.controller[action] = {};
+    }
     if (StickSettings *stick = stickFor(action); stick && stick->source != StickSettings::Source::None)
     {
         stick->source = StickSettings::Source::None;
@@ -731,8 +745,33 @@ void ControlsTab::pollGamepads()
         return;
     }
     const std::vector<GamepadState> now = m_pads.read();
-    if (const auto binding = detectGamepadInput(now))
+    // Speed-up takes one controller input, or two held together: the first is kept until it is let go
+    // (one input) or a second is pressed with it (both).
+    if (m_comboFirst)
     {
+        const bool held = std::any_of(now.begin(), now.end(),
+                                      [this](const GamepadState &pad) { return isActive(*m_comboFirst, nullptr, &pad); });
+        if (!held)
+        {
+            finishCapture(*m_comboFirst, false);
+            return;
+        }
+        if (const auto second = detectGamepadInput(now); second && !(*second == *m_comboFirst))
+        {
+            finishCapture(Binding::combination(*m_comboFirst, *second), false);
+            return;
+        }
+    }
+    else if (const auto binding = detectGamepadInput(now))
+    {
+        if (m_capturing == static_cast<int>(Action::SpeedUp))
+        {
+            m_comboFirst = binding;
+            m_baseline = now; // the second input is one pressed from here on
+            m_captureClock.start();
+            setStatus(QString("%1: let go for that alone, or press a second controller input with it.").arg(inputLabel(*binding)));
+            return;
+        }
         finishCapture(*binding, false);
         return;
     }
@@ -791,7 +830,7 @@ void ControlsTab::makeSingle()
         StickSettings *stick = stickFor(action);
         const bool hasStick = stick && stick->source != StickSettings::Source::None;
         const bool hasKey = !key.isNone(), hasPad = !pad.isNone() || hasStick;
-        if (hasKey && hasPad)
+        if (hasKey && hasPad && action != static_cast<int>(Action::SpeedUp))
         {
             if (keepController)
                 keys[0] = {};
@@ -880,6 +919,8 @@ void ControlsTab::autoBind()
 
 StickSettings *ControlsTab::stickFor(int action)
 {
+    if (action > static_cast<int>(Action::RightStickRight))
+        return nullptr;
     if (action >= static_cast<int>(Action::RightStickUp))
         return &m_bindings.rightStick;
     if (action >= static_cast<int>(Action::LeftStickUp))
@@ -904,6 +945,21 @@ QString ControlsTab::stickLabel(int action) const
 
 QString ControlsTab::inputLabel(const Binding &binding) const
 {
+    if (binding.isCombination())
+    {
+        // Without a known controller, triggers get their short names, so the pair fits in its box.
+        const auto shortLabel = [this](const Binding &b) {
+            if (m_family == ControllerFamily::Unknown && b.kind == Binding::Kind::Axis)
+            {
+                if (b.code == static_cast<int>(GamepadAxis::LeftTrigger))
+                    return QString("LT / L2");
+                if (b.code == static_cast<int>(GamepadAxis::RightTrigger))
+                    return QString("RT / R2");
+            }
+            return inputLabel(b);
+        };
+        return shortLabel(binding.first()) + " + " + shortLabel(binding.second());
+    }
     const char *const *buttons = m_family == ControllerFamily::Xbox          ? kXboxButtons
                                  : m_family == ControllerFamily::PlayStation ? kPlayStationButtons
                                  : m_family == ControllerFamily::Nintendo    ? kNintendoButtons

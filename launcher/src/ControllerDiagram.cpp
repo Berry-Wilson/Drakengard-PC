@@ -62,6 +62,14 @@ void BindingBox::showBindings()
     const auto part = [](const char *kind, const QString &value) {
         return QString("<span style='color:gray'>%1</span>&nbsp;%2").arg(kind, value.toHtmlEscaped());
     };
+    // A key and a controller input (Speed Up keeps both) take a line each.
+    if (!m_boundKeys.isEmpty() && !m_boundController.isEmpty())
+    {
+        m_keys->setText(part("Key", m_boundKeys));
+        m_controller->setText(part("Pad", m_boundController));
+        m_controller->setVisible(true);
+        return;
+    }
     QStringList parts;
     if (!m_boundKeys.isEmpty())
         parts << part("Key", m_boundKeys);

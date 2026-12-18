@@ -116,7 +116,7 @@ folder, and the `mc0` memory card is found next to it. If either is missing, set
 | Picture | PCSX2's blending, texture filtering, trilinear, dithering and upscaling fixes |
 | Sound | Volume and controller vibration |
 | Saves | How often the memory card is backed up to `mc0-backups`, and how many backups are kept |
-| Game | Fast loading; language, and adding French, German, Italian and Spanish from the player's European disc, and deleting them again. Language files made by an older `tools/languages.py` (`BUILDER_VERSION`, recorded in `languages/built.json`) are made again at start, from the disc recorded there, or from one the player is asked for |
+| Game | Fast loading; how fast Speed Up runs (2x, 3x, 4x or unlimited); language, and adding French, German, Italian and Spanish from the player's European disc, and deleting them again. Language files made by an older `tools/languages.py` (`BUILDER_VERSION`, recorded in `languages/built.json`) are made again at start, from the disc recorded there, or from one the player is asked for |
 | Log | Game output and the console log file's path |
 
 The game is drawn by PCSX2's GS. F5 steps the internal resolution from 1x to 8x while playing and
@@ -134,6 +134,11 @@ controller input, so the new one replaces whatever the box had. Each input also 
 button: one that another box had is taken off it, and that box is left unbound. Right-click a box to
 unbind it; Escape or a second click cancels. Every controller connected counts. F1, F3 and F5 to F12 are kept for
 the game; a row under the sticks lists what each does. If a controller was connected after the launcher started, press **Find controllers**.
+
+**Speed Up (Hold)**, beside Start, isn't a PS2 button: holding it runs the game faster. It keeps a key
+and a controller input at once (Tab and both triggers by default). To bind two controller inputs held
+together, hold the first and press the second; let go of the first alone to bind it by itself. While
+both are held, neither works its own PS2 button, so the triggers don't also press L2 and R2.
 
 - **Bind all** goes through every PS2 button and stick direction in turn, lighting up each box and
   binding it to the next key or controller input pressed. **Skip** leaves one as it is; **Stop**,

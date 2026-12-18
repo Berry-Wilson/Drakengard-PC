@@ -65,6 +65,7 @@ private:
     std::vector<BindingBox *> m_boxes; // by action
     QString m_names[ps2x::input::kActionCount]; // as the boxes call them
     int m_capturing = -1;
+    std::optional<ps2x::input::Binding> m_comboFirst; // Speed Up: the first of two inputs, while it is held
     std::vector<ps2x::input::GamepadState> m_baseline;
     GamepadReader m_pads;
     ControllerFamily m_family = ControllerFamily::Unknown; // of the first controller connected

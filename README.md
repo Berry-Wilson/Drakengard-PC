@@ -67,6 +67,10 @@ While playing: F1 shows PCSX2's statistics, F3 shows the game's speed (VSync/s, 
 steps the internal resolution, F9 and F10 turn the volume down and up, F11 switches between full
 screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
 
+Holding Tab, or both triggers on a controller, speeds the game up (2x by default; the launcher's
+Game tab offers 3x, 4x and unlimited) and shows `>>` in the top-left corner. The sound skips while
+it is held. Select is Backspace on the keyboard.
+
 F6 saves a save state, F8 loads it and F7 picks the slot (1 to 5). States are kept in `savestates\`
 beside the memory card. A state only loads in the build that made it, so after an update use the
 memory card. Saving waits for the end of a frame and gives up after two seconds if the game is busy,

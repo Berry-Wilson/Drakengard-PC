@@ -409,6 +409,11 @@ QWidget *MainWindow::buildGameTab()
     form->addRow("Loading", optionCheck("Fast Loading", "PS2X_FAST_LOADING", true,
                                         "Runs loading screens as fast as the PC allows (the mission load takes about a "
                                         "second instead of four). The music skips ahead by the time saved."));
+    form->addRow("Speed Up", optionCombo("PS2X_SPEED_UP",
+                                         {{"2x (Default)", ""}, {"3x", "3"}, {"4x", "4"}, {"Unlimited", "0"}},
+                                         "How fast the game runs while you hold the Speed Up binding (Tab, or both triggers, "
+                                         "on the Controls tab). Unlimited runs as fast as the PC allows. The sound skips "
+                                         "while it is held.", "2"));
 
     // The other languages come from the player's own European disc; one that isn't made yet can't be chosen.
     m_language = optionCombo("PS2X_LANGUAGE",
