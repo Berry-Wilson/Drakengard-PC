@@ -2,6 +2,7 @@
 iso/
 iso_extracted/
 SLES_52322/
+SLPM_65266/
 unpacked/
 *.iso
 *.bin

@@ -64,6 +64,9 @@ private:
     void deleteLanguages();
     void readLanguageOutput();
     void onLanguagesFinished(int exitCode, QProcess::ExitStatus status);
+    void refreshVoices();
+    void addJapanese();
+    void deleteJapanese();
     void openGameFolder();
     void loadOptions();
     QString gameFolder() const;
@@ -110,6 +113,13 @@ private:
     QProcess *m_languageJob = nullptr;
     QString m_languageError;
     bool m_askedLanguageUpdate = false; // asked once per launcher run
+    // The Japanese voices from the player's Japanese disc (tools/japanese.py), made by the same job.
+    QComboBox *m_voices = nullptr;
+    QLabel *m_voicesStatus = nullptr;
+    QProgressBar *m_voicesProgress = nullptr;
+    QPushButton *m_addJapanese = nullptr;
+    QPushButton *m_deleteJapanese = nullptr;
+    bool m_jobIsJapanese = false;
 
     ControlsTab *m_controls = nullptr;
     QLineEdit *m_consoleLogPath = nullptr;

@@ -116,7 +116,7 @@ folder, and the `mc0` memory card is found next to it. If either is missing, set
 | Picture | PCSX2's blending, texture filtering, trilinear, dithering and upscaling fixes |
 | Sound | Volume and controller vibration |
 | Saves | How often the memory card is backed up to `mc0-backups`, and how many backups are kept |
-| Game | Fast loading; how fast Speed Up runs (2x, 3x, 4x or unlimited); language, and adding French, German, Italian and Spanish from the player's European disc, and deleting them again. Language files made by an older `tools/languages.py` (`BUILDER_VERSION`, recorded in `languages/built.json`) are made again at start, from the disc recorded there, or from one the player is asked for |
+| Game | Fast loading; how fast Speed Up runs (2x, 3x, 4x or unlimited); language, and adding French, German, Italian and Spanish from the player's European disc, and deleting them again; voices, and adding the Japanese voices, movies and title logo from the player's Japanese disc (`tools/japanese.py`, into `japanese\`), and deleting them again. Language files made by an older `tools/languages.py` (`BUILDER_VERSION`, recorded in `languages/built.json`) are made again at start, from the disc recorded there, or from one the player is asked for |
 | Log | Game output and the console log file's path |
 
 The game is drawn by PCSX2's GS. F5 steps the internal resolution from 1x to 8x while playing and

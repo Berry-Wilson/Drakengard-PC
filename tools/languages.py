@@ -598,6 +598,10 @@ def main():
             print(f"@progress {40 + 60 * done // len(BUILT)}", flush=True)
         built = {"version": BUILDER_VERSION, "disc": str(Path(args.pal).resolve())}
         (game / "languages" / "built.json").write_text(json.dumps(built, indent=2) + "\n", encoding="utf-8")
+        # With the Japanese voices added, their movies get these languages' subtitles too.
+        from japanese import make_subtitles  # noqa: E402 (japanese.py imports this file)
+        if (game / "japanese" / "MOVIE0JP.BIN").is_file():
+            make_subtitles(game)
     except SetupError as error:
         print(f"@error {error}", flush=True)
         sys.exit(1)

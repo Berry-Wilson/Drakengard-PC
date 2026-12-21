@@ -44,6 +44,9 @@ namespace
                                          "external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe"};
     const QString kElfRelative = "iso_extracted/SLUS_207.32";
     const QString kLanguagesScript = "tools/languages.py";
+    const QString kJapaneseScript = "tools/japanese.py";
+    // What tools/japanese.py copies from the Japanese disc into japanese/ beside the game.
+    const QStringList kJapaneseFiles = {"VOICE.BIN", "FACE.BIN", "SNDIMAGE.BIN", "MOVIE0JP.BIN", "MOVIE1JP.BIN"};
     // BUILDER_VERSION in tools/languages.py: language files made by an older languages.py are made
     // again. languages.py writes it, with the disc it read, to languages/built.json.
     constexpr int kLanguagesVersion = 2;
@@ -418,7 +421,7 @@ QWidget *MainWindow::buildGameTab()
     // The other languages come from the player's own European disc; one that isn't made yet can't be chosen.
     m_language = optionCombo("PS2X_LANGUAGE",
                              {{"English (Default)", ""}, {"Français", "fra"}, {"Deutsch", "ger"}, {"Italiano", "ita"}, {"Español", "spa"}},
-                             "The language of the game's text: menus, mission text and dialogue. Voices and movies stay English.");
+                             "The language of the game's text: menus, mission text, dialogue and movie subtitles. The voices are chosen below.");
     form->addRow("Language", m_language);
     m_languageStatus = new QLabel;
     m_languageStatus->setWordWrap(true);
@@ -446,6 +449,37 @@ QWidget *MainWindow::buildGameTab()
     connect(m_language, &QComboBox::currentIndexChanged, this, [this] { refreshLanguages(); });
     connect(m_addLanguages, &QPushButton::clicked, this, &MainWindow::addLanguages);
     connect(m_deleteLanguages, &QPushButton::clicked, this, &MainWindow::deleteLanguages);
+
+    // The Japanese voices come from the player's own Japanese disc, like the languages.
+    m_voices = optionCombo("PS2X_VOICES", {{"English (Default)", ""}, {"Japanese", "japanese"}},
+                           "The voices in missions, the talking portraits and the movies. Japanese also shows the "
+                           "DRAG-ON DRAGOON logo on the title screen. Text and subtitles stay in the language above.");
+    form->addRow("Voices", m_voices);
+    m_voicesStatus = new QLabel;
+    m_voicesStatus->setWordWrap(true);
+    m_addJapanese = new QPushButton("Add Japanese Voices from SLPM-652.66");
+    m_addJapanese->setToolTip("Choose a disc image (.iso) of your own Japanese Drakengard disc (Drag-On Dragoon, "
+                              "SLPM-65266). The launcher copies its voices and movies in a few minutes, using about "
+                              "3.5 GB of disk space. The disc image isn't needed afterwards.");
+    m_deleteJapanese = new QPushButton("Delete Japanese Voices");
+    m_deleteJapanese->setToolTip("Deletes the files copied from your Japanese disc and frees their disk space. The "
+                                 "game goes back to English voices. They can be added again from the disc image.");
+    auto *voiceButtons = new QHBoxLayout;
+    voiceButtons->addWidget(m_addJapanese);
+    voiceButtons->addWidget(m_deleteJapanese);
+    voiceButtons->addStretch();
+    auto *voiceRow = new QVBoxLayout;
+    voiceRow->addWidget(m_voicesStatus);
+    m_voicesProgress = new QProgressBar;
+    m_voicesProgress->setRange(0, 100);
+    m_voicesProgress->hide();
+    voiceRow->addWidget(m_voicesProgress);
+    voiceRow->addLayout(voiceButtons);
+    form->addRow("", voiceRow);
+    m_loaders.push_back([this] { refreshVoices(); });
+    connect(m_voices, &QComboBox::currentIndexChanged, this, [this] { refreshVoices(); });
+    connect(m_addJapanese, &QPushButton::clicked, this, &MainWindow::addJapanese);
+    connect(m_deleteJapanese, &QPushButton::clicked, this, &MainWindow::deleteJapanese);
 
     m_uninstall = new QPushButton("Uninstall...");
     m_uninstall->setToolTip("Removes Drakengard from this PC, after copying your saves to a folder you choose. "
@@ -622,6 +656,7 @@ void MainWindow::updateOldLanguages()
 
 void MainWindow::buildLanguages(const QString &iso)
 {
+    m_jobIsJapanese = false;
     m_languageError.clear();
     m_languageStatus->setText("Adding languages...");
     m_languageProgress->setValue(0);
@@ -657,7 +692,12 @@ void MainWindow::deleteLanguages()
         QDir dir(languages.filePath(code));
         if (dir.exists() && !dir.removeRecursively())
             failed << code;
+        // Their subtitles in the Japanese movies (tools/japanese.py) go too.
+        QDir japanese(QDir(folder).filePath("japanese/" + code));
+        if (japanese.exists() && !japanese.removeRecursively())
+            failed << code;
     }
+    failed.removeDuplicates();
     if (failed.isEmpty())
         QFile::remove(languages.filePath("built.json"));
     languages.rmdir(".");    // only if nothing else is in it
@@ -685,7 +725,7 @@ void MainWindow::readLanguageOutput()
     {
         const QString line = QString::fromUtf8(m_languageJob->readLine()).trimmed();
         if (line.startsWith("@progress "))
-            m_languageProgress->setValue(line.mid(10).toInt());
+            (m_jobIsJapanese ? m_voicesProgress : m_languageProgress)->setValue(line.mid(10).toInt());
         else if (line.startsWith("@error "))
             m_languageError = line.mid(7);
         else if (!line.isEmpty())
@@ -697,6 +737,21 @@ void MainWindow::onLanguagesFinished(int exitCode, QProcess::ExitStatus status)
 {
     readLanguageOutput();
     refreshLanguages();
+    if (m_jobIsJapanese)
+    {
+        m_jobIsJapanese = false;
+        refreshVoices();
+        if (status == QProcess::NormalExit && exitCode == 0)
+            launcherLog("Japanese voices added.");
+        else
+        {
+            const QString reason = m_languageError.isEmpty() ? QString("it stopped unexpectedly (code %1).").arg(exitCode) : m_languageError;
+            m_voicesStatus->setText("Couldn't add the Japanese voices: " + reason);
+            launcherLog("Couldn't add the Japanese voices: " + reason);
+        }
+        updateControls();
+        return;
+    }
     if (status == QProcess::NormalExit && exitCode == 0)
     {
         launcherLog("Languages added.");
@@ -708,6 +763,88 @@ void MainWindow::onLanguagesFinished(int exitCode, QProcess::ExitStatus status)
         launcherLog("Couldn't add the languages: " + reason);
     }
     updateControls();
+}
+
+// ---- Japanese voices ------------------------------------------------------------------------
+
+// Japanese can be chosen once tools/japanese.py has copied the Japanese disc's files beside the game.
+void MainWindow::refreshVoices()
+{
+    const QString folder = gameFolder();
+    const QDir japanese(folder.isEmpty() ? QString() : QDir(folder).filePath("japanese"));
+    bool made = !folder.isEmpty() && QFileInfo::exists(japanese.filePath("built.json"));
+    for (const QString &name : kJapaneseFiles)
+        made = made && QFileInfo::exists(japanese.filePath(name));
+    auto *model = qobject_cast<QStandardItemModel *>(m_voices->model());
+    for (int i = 0; i < m_voices->count(); ++i)
+        if (m_voices->itemData(i).toString() == "japanese" && !m_voices->itemText(i).endsWith("(set in ps2x.ini)"))
+            model->item(i)->setEnabled(made);
+
+    const bool canAdd = QFileInfo::exists(QDir(m_projectRoot).filePath(kJapaneseScript));
+    m_addJapanese->setVisible(canAdd && !made);
+    m_deleteJapanese->setVisible(!folder.isEmpty() && japanese.exists());
+    if (m_languageJob->state() != QProcess::NotRunning && m_jobIsJapanese)
+        return;
+    if (made)
+        m_voicesStatus->setText("The Japanese voices are added.");
+    else if (m_voices->currentData().toString() == "japanese")
+        m_voicesStatus->setText("The Japanese voices haven't been added, so the game plays English voices.");
+    else if (canAdd)
+        m_voicesStatus->setText("For Japanese voices, add them from your own Japanese disc (Drag-On Dragoon, SLPM-65266).");
+    else
+        m_voicesStatus->setText("Japanese voices need your Japanese disc and setup's tools folder.");
+}
+
+void MainWindow::addJapanese()
+{
+    const QString iso = QFileDialog::getOpenFileName(this, "Choose your Japanese Drakengard disc image (Drag-On Dragoon, SLPM-65266)",
+                                                     QString(), "Disc images (*.iso);;All files (*)");
+    if (iso.isEmpty())
+        return;
+    m_jobIsJapanese = true;
+    m_languageError.clear();
+    m_voicesStatus->setText("Adding the Japanese voices...");
+    m_voicesProgress->setValue(0);
+    launcherLog("Adding the Japanese voices from " + QDir::toNativeSeparators(iso));
+    m_languageJob->setWorkingDirectory(m_projectRoot);
+    m_languageJob->start(SetupPage::pythonPath(m_projectRoot),
+                         {"-u", QDir(m_projectRoot).filePath(kJapaneseScript), "--jp", QDir::toNativeSeparators(iso),
+                          "--game", QDir::toNativeSeparators(gameFolder())});
+    updateControls();
+}
+
+// japanese/ holds only what tools/japanese.py made, so it goes as a whole.
+void MainWindow::deleteJapanese()
+{
+    const QString folder = gameFolder();
+    if (folder.isEmpty())
+        return;
+    QMessageBox confirm(QMessageBox::Warning, "Delete Japanese Voices",
+                        "Delete the files copied from your Japanese disc? The game goes back to English voices. "
+                        "To get them back, add them again from your Japanese disc image.",
+                        QMessageBox::NoButton, this);
+    QPushButton *remove = confirm.addButton("Delete", QMessageBox::DestructiveRole);
+    confirm.addButton(QMessageBox::Cancel);
+    confirm.setDefaultButton(QMessageBox::Cancel);
+    confirm.exec();
+    if (confirm.clickedButton() != remove)
+        return;
+
+    QDir japanese(QDir(folder).filePath("japanese"));
+    const bool removed = !japanese.exists() || japanese.removeRecursively();
+    if (m_voices->currentData().toString() == "japanese")
+        m_voices->setCurrentIndex(0);
+    refreshVoices();
+    if (removed)
+    {
+        m_voicesStatus->setText("The Japanese voices are deleted. The game plays English voices.");
+        launcherLog("Deleted the Japanese voices.");
+    }
+    else
+    {
+        m_voicesStatus->setText("Couldn't delete every Japanese file. Is the game still open?");
+        launcherLog("Couldn't delete the Japanese voices.");
+    }
 }
 
 // ---- Game folder ----------------------------------------------------------------------------
@@ -770,8 +907,11 @@ void MainWindow::updateControls()
     m_stop->setEnabled(running);
     m_addLanguages->setEnabled(!running && !adding);
     m_deleteLanguages->setEnabled(!running && !adding);
+    m_addJapanese->setEnabled(!running && !adding);
+    m_deleteJapanese->setEnabled(!running && !adding);
     m_uninstall->setEnabled(!running && !adding);
-    m_languageProgress->setVisible(adding);
+    m_languageProgress->setVisible(adding && !m_jobIsJapanese);
+    m_voicesProgress->setVisible(adding && m_jobIsJapanese);
 }
 
 // ---- Uninstalling --------------------------------------------------------------------------
@@ -971,7 +1111,9 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
     if (m_languageJob->state() != QProcess::NotRunning)
     {
-        const auto answer = QMessageBox::question(this, "Adding languages", "Stop adding languages and close the launcher? You can add them later.");
+        const QString what = m_jobIsJapanese ? "the Japanese voices" : "languages";
+        const auto answer = QMessageBox::question(this, m_jobIsJapanese ? "Adding Japanese voices" : "Adding languages",
+                                                  "Stop adding " + what + " and close the launcher? You can add them later.");
         if (answer != QMessageBox::Yes)
         {
             event->ignore();

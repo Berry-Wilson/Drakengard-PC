@@ -12,6 +12,7 @@ void applyDrakengardProgressive(PS2Runtime &runtime); // drakengard_progressive.
 void applyDrakengardScreenTint(PS2Runtime &runtime); // drakengard_screen_tint.cpp
 void applyDrakengardFastLoading(PS2Runtime &runtime); // drakengard_fast_loading.cpp
 void applyDrakengardText(PS2Runtime &runtime); // drakengard_text.cpp
+void applyDrakengardJapanese(PS2Runtime &runtime); // drakengard_japanese.cpp
 
 namespace
 {
@@ -89,6 +90,7 @@ namespace
         applyDrakengardScreenTint(runtime);
         applyDrakengardFastLoading(runtime);
         applyDrakengardText(runtime);
+        applyDrakengardJapanese(runtime);
     }
 }
 

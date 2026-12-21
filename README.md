@@ -67,6 +67,10 @@ While playing: F1 shows PCSX2's statistics, F3 shows the game's speed (VSync/s, 
 steps the internal resolution, F9 and F10 turn the volume down and up, F11 switches between full
 screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
 
+Japanese voices: with your own Japanese disc (Drag-On Dragoon, SLPM-65266), the launcher's Game tab
+adds its voices, sound banks and movies, about 3.5 GB, and Voices picks them. The title screen then
+shows the DRAG-ON DRAGOON logo. Text and subtitles stay in the language you chose.
+
 Holding Tab, or both triggers on a controller, speeds the game up (2x by default; the launcher's
 Game tab offers 3x, 4x and unlimited) and shows `>>` in the top-left corner. The sound skips while
 it is held. Select is Backspace on the keyboard.
