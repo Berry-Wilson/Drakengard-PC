@@ -45,8 +45,23 @@ DEVELOPER_ONLY = ("tools/testing/", "tools/make_release.py", "tools/make_launche
                   "tools/elf_analyzer.py")
 # FetchContent names, taken from setup's build (out/build-game/_deps); setup_game.py passes deps/<name> as FETCHCONTENT_SOURCE_DIR_<NAME>.
 DEPENDENCIES = ["elfio", "fmt", "imgui", "libdwarf", "nlohmann_json", "rabbitizer", "raylib", "sdl3", "toml11", "zstd"]
-# Test data and samples nothing builds, some of it foreign ELFs.
-SKIP_DEPENDENCY_DIRS = {"tests", "test", "fuzz", "benchmarks"}
+# Folders setup's build never reads: tests (some hold foreign ELFs), samples, documentation, other
+# platforms' projects and single-file copies. Checked by a full setup from a package without them.
+SKIP_IN_EVERY_DEPENDENCY = (".github", ".vscode", "tests", "test", "fuzz", "benchmarks")
+SKIP_IN_DEPENDENCY = {
+    "elfio": ("doc", "examples"),
+    "fmt": ("doc",),
+    "imgui": ("docs", "examples"),
+    "libdwarf": ("bugxml",),  # its doc folder is part of its CMake build
+    "nlohmann_json": ("docs", "single_include", "tools"),
+    "rabbitizer": ("docs", "rabbitizer", "rust"),  # "rabbitizer" is its Python module
+    "raylib": ("examples", "logo", "parser", "projects"),
+    "sdl3": ("VisualC", "VisualC-GDK", "Xcode", "android-project", "docs", "examples", "wayland-protocols"),
+    "toml11": ("docs", "examples", "single_include"),
+    "zstd": ("contrib", "doc", "examples", "zlibWrapper"),
+}
+# The same for the fork: its tests, its editor and its ports.
+SKIP_IN_FORK = (".github", "android", "ps2xStudio", "ps2xTest", "vita")
 
 PLAYER_README = """Drakengard PC (work in progress)
 ================================
@@ -159,8 +174,15 @@ def stage_fork(target):
     dirty = git("status", "--short", cwd=FORK).strip()
     print(f"PS2Recomp at commit {head}" + (" (uncommitted changes in its working tree are NOT included)" if dirty else ""))
     target.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "HEAD", cwd=FORK))) as tar:
+    archive = git("archive", "--format=tar", "HEAD", "--", ".", *(f":(exclude){name}" for name in SKIP_IN_FORK), cwd=FORK)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(target, filter="data")
+
+
+def stage_dependency(name, target):
+    skipped = {folder.lower() for folder in SKIP_IN_EVERY_DEPENDENCY + SKIP_IN_DEPENDENCY.get(name, ())}
+    copy_tracked(FORK / "out" / "build-game" / "_deps" / f"{name}-src", target,
+                 skip=lambda path: "/" in path and path.split("/")[0].lower() in skipped)
 
 
 def stage_renderer(target):
@@ -346,8 +368,7 @@ def main():
 
     stage_fork(stage / "external" / "PS2Recomp")
     for dep in DEPENDENCIES:
-        copy_tracked(FORK / "out" / "build-game" / "_deps" / f"{dep}-src", stage / "deps" / dep,
-                     skip=lambda name: name.split("/")[0].lower() in SKIP_DEPENDENCY_DIRS)
+        stage_dependency(dep, stage / "deps" / dep)
     stage_python(stage / "python")
     stage_renderer(stage / PACKAGED_RENDERER.name)
     # Only the renderer is built with Visual Studio; the launcher and the game are built with llvm-mingw.

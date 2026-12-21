@@ -492,14 +492,50 @@ def remove_tree(path):
         path.unlink()
 
 
+def imported_dlls(path):
+    """The names of the DLLs an x64 exe or DLL loads, from its import and delay-import tables."""
+    data = path.read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    sections, optional_size = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    table = pe + 24 + optional_size
+
+    def offset(rva):
+        for index in range(sections):
+            size, address, raw_size, raw = struct.unpack_from("<4I", data, table + 40 * index + 8)
+            if address <= rva < address + max(size, raw_size):
+                return raw + rva - address
+        raise ValueError(f"{path.name}: address {rva:#x} is in no section")
+
+    names = set()
+    # (data directory, descriptor size, where the descriptor has the name's address)
+    for directory, size, name_at in ((1, 20, 12), (13, 32, 4)):
+        rva = struct.unpack_from("<I", data, pe + 24 + 112 + 8 * directory)[0]
+        if not rva:
+            continue
+        entry = offset(rva)
+        while name := struct.unpack_from("<I", data, entry + name_at)[0]:
+            start = offset(name)
+            names.add(data[start:data.index(b"\0", start)].decode("ascii").lower())
+            entry += size
+    return names
+
+
+def runner_files():
+    """The runner and the DLLs beside it that it needs. FFmpeg's package has more than the game uses."""
+    beside = {path.name.lower(): path for path in RUNNER_DIR.glob("*.dll")}
+    files = [RUNNER_EXE]
+    for path in files:  # grows as each file's own DLLs are found
+        files += [beside.pop(name) for name in sorted(imported_dlls(path)) if name in beside]
+    return files
+
+
 def install_runner():
-    """Copies the runner, the DLLs beside it and its renderer into game/, replacing what was there."""
+    """Copies the runner, the DLLs it needs and its renderer into game/, replacing what was there."""
     staging = INSTALLED_DIR.with_name(INSTALLED_DIR.name + ".new")
     remove_tree(staging)
     staging.mkdir()
-    for path in RUNNER_DIR.iterdir():
-        if path.is_file() and path.suffix.lower() in (".exe", ".dll"):
-            shutil.copy2(path, staging / path.name)
+    for path in runner_files():
+        shutil.copy2(path, staging / path.name)
     shutil.copytree(RENDERER_DIR, staging / RENDERER_DIR.name, ignore=shutil.ignore_patterns("gs-data"))
     remove_tree(INSTALLED_DIR)
     os.replace(staging, INSTALLED_DIR)
