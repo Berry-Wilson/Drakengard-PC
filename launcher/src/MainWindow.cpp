@@ -322,14 +322,11 @@ QWidget *MainWindow::buildPictureTab()
                                                   {{"Minimum", "0"}, {"Basic", "1"}, {"Medium (Default)", ""}, {"High", "3"}, {"Full", "4"}, {"Maximum", "5"}},
                                                   "Higher is more accurate and slower.", "2"));
     form->addRow("Texture Filtering", optionCombo("PS2X_PCSX2_TEXTURE_FILTER",
-                                                  {{"Nearest", "0"}, {"Bilinear, always", "1"}, {"Set by Game (Default)", ""},
-                                                   {"Bilinear, except sprites", "3"}},
+                                                  {{"Nearest", "0"}, {"Bilinear, always", "1"}, {"Set by Game (Default)", ""}},
                                                   "", "2"));
     // PCSX2's own default, automatic, filters as the PS2 asks.
     form->addRow("Trilinear Filtering", optionCombo("PS2X_PCSX2_TRILINEAR",
-                                                    {{"Off", "0"}, {"Set by Game (Default)", ""}, {"Forced", "2"}}, "", "1"));
-    form->addRow("Dithering", optionCombo("PS2X_PCSX2_DITHERING",
-                                          {{"Off", "0"}, {"Scaled", "1"}, {"Unscaled (Default)", ""}, {"Forced 32-bit", "3"}}, "", "2"));
+                                                    {{"Set by Game (Default)", ""}, {"Forced", "2"}}, "", "1"));
 
     form->addRow("Half-Pixel Offset", optionCombo("PS2X_PCSX2_HALF_PIXEL",
                                                   {{"Off", "0"}, {"Normal (vertex)", "1"}, {"Special (texture) (Default)", ""},
@@ -337,7 +334,6 @@ QWidget *MainWindow::buildPictureTab()
                                                    {"Align to native, with texture offset", "5"}},
                                                   "Upscaling fix.", "2"));
     form->addRow("Round Sprite", optionCombo("PS2X_PCSX2_ROUND_SPRITE", {{"Off (Default)", ""}, {"Half", "1"}, {"Full", "2"}}, "Upscaling fix.", "0"));
-    form->addRow("Align Sprite", optionCheck("On", "PS2X_PCSX2_ALIGN_SPRITE", false, "Upscaling fix."));
     return tab;
 }
 
