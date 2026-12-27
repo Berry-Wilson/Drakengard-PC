@@ -419,6 +419,11 @@ QWidget *MainWindow::buildGameTab()
                              {{"English (Default)", ""}, {"Français", "fra"}, {"Deutsch", "ger"}, {"Italiano", "ita"}, {"Español", "spa"}},
                              "The language of the game's text: menus, mission text, dialogue and movie subtitles. The voices are chosen below.");
     form->addRow("Language", m_language);
+    // The Japanese voices come from the player's own Japanese disc, like the languages.
+    m_voices = optionCombo("PS2X_VOICES", {{"English (Default)", ""}, {"Japanese", "japanese"}},
+                           "The voices in missions, the talking portraits and the movies. Japanese also shows the "
+                           "DRAG-ON DRAGOON logo on the title screen. Text and subtitles stay in the language above.");
+    form->addRow("Voices", m_voices);
     m_languageStatus = new QLabel;
     m_languageStatus->setWordWrap(true);
     m_addLanguages = new QPushButton;
@@ -446,11 +451,6 @@ QWidget *MainWindow::buildGameTab()
     connect(m_addLanguages, &QPushButton::clicked, this, &MainWindow::addLanguages);
     connect(m_deleteLanguages, &QPushButton::clicked, this, &MainWindow::deleteLanguages);
 
-    // The Japanese voices come from the player's own Japanese disc, like the languages.
-    m_voices = optionCombo("PS2X_VOICES", {{"English (Default)", ""}, {"Japanese", "japanese"}},
-                           "The voices in missions, the talking portraits and the movies. Japanese also shows the "
-                           "DRAG-ON DRAGOON logo on the title screen. Text and subtitles stay in the language above.");
-    form->addRow("Voices", m_voices);
     m_voicesStatus = new QLabel;
     m_voicesStatus->setWordWrap(true);
     m_addJapanese = new QPushButton("Add Japanese Voices from SLPM-652.66");
@@ -483,7 +483,8 @@ QWidget *MainWindow::buildGameTab()
     auto *uninstallRow = new QHBoxLayout;
     uninstallRow->addWidget(m_uninstall);
     uninstallRow->addStretch();
-    form->addRow("Uninstall", uninstallRow);
+    // Under the form's stretch, so it stays at the bottom of the tab, away from the options.
+    static_cast<QVBoxLayout *>(tab->layout())->addLayout(uninstallRow);
     connect(m_uninstall, &QPushButton::clicked, this, &MainWindow::openUninstall);
 
     m_languageJob = new QProcess(this);
@@ -588,9 +589,11 @@ void MainWindow::refreshLanguages()
     }
 
     const bool canAdd = QFileInfo::exists(QDir(m_projectRoot).filePath(kLanguagesScript));
-    m_addLanguages->setVisible(canAdd);
-    m_deleteLanguages->setVisible(anyFiles);
     const bool outdated = anyMade && builtLanguages(folder).version < kLanguagesVersion;
+    // One button, like the voices: Add until every language is made, then Delete. Both show only when
+    // the files there are incomplete or outdated.
+    m_addLanguages->setVisible(canAdd && (!missing.isEmpty() || outdated));
+    m_deleteLanguages->setVisible(anyFiles);
     m_addLanguages->setText(outdated ? "Update Languages from SLES-523.22" : "Add Languages from SLES-523.22");
     if (m_languageJob->state() != QProcess::NotRunning)
         return;
