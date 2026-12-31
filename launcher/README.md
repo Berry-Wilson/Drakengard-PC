@@ -170,15 +170,16 @@ The launcher keeps no settings of its own. Each option on the Video, Picture, So
 `NAME=value` line in `ps2x.ini` in the game's folder (the folder of the game ELF, `iso_extracted\`). It is written as
 soon as an option changes, and only options that differ from the game's default get a line. The
 game reads the file itself, so the options also apply when it is started without the launcher.
-Lines the launcher doesn't know, and comments, are left as they are.
+Lines the launcher doesn't know, and comments, are left as they are. The game writes one line itself:
+the volume, when F9 or F10 changes it. The launcher shows the new value once the game closes.
 
 - The console log path lasts until the launcher closes.
 - `PS2X_*` variables the launcher inherited are removed before the game starts, since they would
   win over `ps2x.ini`. The `[launcher]` line at the top of the log shows the command; the game's `[config]` line says how many options it read from `ps2x.ini`.
 - The log view keeps the last 5000 lines. The full output goes to the console log file
   (`launch_console.log` by default), which is rewritten on each start.
-- The game's stdout is buffered when it is not a console, so its lines can appear late or out of
-  order against stderr.
+- When the game crashes it leaves a `crash-*.txt` in the game's folder, with the reason, the call
+  stack and the options in use, and the log names it.
 
 ## Uninstalling
 

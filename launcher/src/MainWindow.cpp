@@ -143,6 +143,7 @@ MainWindow::MainWindow()
     auto *updateLayout = new QHBoxLayout(m_updateBar);
     updateLayout->setContentsMargins(0, 0, 0, 0);
     m_updateText = new QLabel;
+    m_updateText->setWordWrap(true);
     auto *download = new QPushButton("Download");
     auto *dismiss = new QPushButton("Not Now");
     updateLayout->addWidget(m_updateText, 1);
@@ -1089,6 +1090,10 @@ void MainWindow::onProcessFinished(int exitCode, QProcess::ExitStatus status)
     launcherLog(message);
     m_consoleLog.close();
 
+    // The game saves the volume that F9 and F10 set.
+    m_ini.open(m_ini.path());
+    loadOptions();
+
     updateControls();
 }
 
@@ -1150,7 +1155,10 @@ void MainWindow::checkForUpdates()
     connect(m_updates, &UpdateChecker::updateAvailable, this, [this, installed](const QString &version, const QString &page)
             {
                 m_updatePage = page;
-                m_updateText->setText(QString("Drakengard PC %1 is out (this is %2).").arg(version, installed));
+                QString text = QString("Drakengard PC %1 is out (this is %2).").arg(version, installed);
+                if (!QDir(QDir(gameFolder()).filePath("savestates")).isEmpty())
+                    text += " Save states won't load in it, so save to the memory card before you update.";
+                m_updateText->setText(text);
                 m_updateBar->show();
                 launcherLog(QString("Update available: %1 (installed %2).").arg(version, installed));
             });

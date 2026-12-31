@@ -64,8 +64,8 @@ PS2X_PCSX2_UPSCALE=4
 ```
 
 While playing: F1 shows PCSX2's statistics, F3 shows the game's speed (VSync/s, 60 is full speed), F5
-steps the internal resolution, F9 and F10 turn the volume down and up, F11 switches between full
-screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
+steps the internal resolution, F9 and F10 turn the volume down and up and keep the change for next
+time, F11 switches between full screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
 
 Japanese voices: with your own Japanese disc (Drag-On Dragoon, SLPM-65266), the launcher's Game tab
 adds its voices, sound banks and movies, about 3.5 GB, and Voices picks them. The title screen then
@@ -81,17 +81,17 @@ memory card. Saving waits for the end of a frame and gives up after two seconds 
 for example while a movie plays.
 
 Memory card saves are backed up by themselves to `mc0-backups\` beside the card: when the game
-starts and every 15 minutes, if the card has changed, keeping the newest 10.
+starts and every 15 minutes, if the card has changed, keeping the newest 3. The launcher's Saves tab changes both.
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
-| The window opens but stays black, or the log says `PCSX2's GS did not start` | The renderer DLL, its DLLs or PCSX2's `resources` folder are missing from `pcsx2-gs\` next to the runner (build step 5). Try another graphics API with `PS2X_PCSX2_RENDERER=dx11`. |
+| The window opens but stays black, or the log says `PCSX2's GS did not start` | The renderer DLL, its DLLs or PCSX2's `resources` folder are missing from `pcsx2-gs\` next to the runner (build step 3). Try another graphics API with `PS2X_PCSX2_RENDERER=dx11`. |
 | The game runs below 60 VSync/s (F3 shows the counter in the top-left corner) | Lower the internal resolution with F5. Check the runner was built as Release. |
 | A movie stutters when it starts or ends | Movies switch to PCSX2's software renderer and back. |
 | Something on screen is stretched or misplaced in 16:9 | 16:9 is experimental. Press F12 and report it with the screenshot; 4:3 is unaffected. |
-| The game closes with no message | Look at `launch_console.log` in this folder, which the launcher writes, and for a `crash-*.txt` report in `iso_extracted`. |
+| The game closes with no message | Look for a `crash-*.txt` report in `iso_extracted`, which says what went wrong and where, and at `launch_console.log` in this folder, which the launcher writes. Attach both when reporting it. A few kinds of crash leave no report. |
 
 For checking a change, see [tools/testing/README.md](tools/testing/README.md).
 

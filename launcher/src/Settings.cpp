@@ -53,6 +53,16 @@ QString Ps2xIni::value(const QString &name) const
 
 bool Ps2xIni::set(const QString &name, const QString &value)
 {
+    // The game changes the file too (F9 and F10 save the volume), so start from what is there now.
+    if (QFile::exists(m_path))
+    {
+        QFile current(m_path);
+        if (!current.open(QIODevice::ReadOnly))
+            return false;
+        current.close();
+        open(m_path);
+    }
+
     const int first = find(name);
     if (value.isEmpty() && first < 0)
         return true;

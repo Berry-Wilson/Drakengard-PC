@@ -36,7 +36,8 @@ anything there can stand in for a file the zip is missing. Copy `clean_test_pc.p
 ## The regression check
 
 On a build you trust, save a baseline once: `tools\testing\check.ps1 -SaveBaseline`. After a change,
-`tools\testing\check.ps1` rebuilds, replays the sky mission in 16:9 and fails if any frame differs.
+`tools\testing\check.ps1` rebuilds, replays the sky mission in 16:9 and fails if any frame differs. The baseline keeps a copy of your
+memory card and every check starts from it, so playing on in between changes nothing.
 
 ## A before/after check
 
